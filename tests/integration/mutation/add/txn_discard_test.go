@@ -28,8 +28,7 @@ func TestMutationAdd_AddAfterDiscard(t *testing.T) {
 			state.HTTPClientType,
 			state.CLIClientType,
 			state.JSClientType,
-			// The C client can return a different error on the second add doc call due to a race condition.
-			// https://github.com/sourcenetwork/defradb/issues/4771
+			state.CClientType,
 		}),
 		Actions: []any{
 			&action.AddCollection{
