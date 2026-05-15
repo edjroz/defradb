@@ -170,6 +170,66 @@ func DateTimeOperatorBlock() *gql.InputObject {
 	})
 }
 
+// DateTimeListOperatorBlock filter block for [DateTime] types.
+func DateTimeListOperatorBlock(op *gql.InputObject) *gql.InputObject {
+	return gql.NewInputObject(gql.InputObjectConfig{
+		Name:        "DateTimeListOperatorBlock",
+		Description: "These are the set of filter operators available for use when filtering on [DateTime] values.",
+		Fields: gql.InputObjectConfigFieldMap{
+			connor.AnyOp: &gql.InputObjectFieldConfig{
+				Description: anyOperatorDescription,
+				Type:        op,
+			},
+			connor.AllOp: &gql.InputObjectFieldConfig{
+				Description: allOperatorDescription,
+				Type:        op,
+			},
+			connor.NoneOp: &gql.InputObjectFieldConfig{
+				Description: noneOperatorDescription,
+				Type:        op,
+			},
+			connor.EqualOp: &gql.InputObjectFieldConfig{
+				Description: eqOperatorDescription,
+				Type:        gql.NewList(gql.DateTime),
+			},
+			connor.NotEqualOp: &gql.InputObjectFieldConfig{
+				Description: neOperatorDescription,
+				Type:        gql.NewList(gql.DateTime),
+			},
+		},
+	})
+}
+
+// NotNullDateTimeListOperatorBlock filter block for [DateTime!] types.
+func NotNullDateTimeListOperatorBlock(op *gql.InputObject) *gql.InputObject {
+	return gql.NewInputObject(gql.InputObjectConfig{
+		Name:        "NotNullDateTimeListOperatorBlock",
+		Description: "These are the set of filter operators available for use when filtering on [DateTime!] values.",
+		Fields: gql.InputObjectConfigFieldMap{
+			connor.AnyOp: &gql.InputObjectFieldConfig{
+				Description: anyOperatorDescription,
+				Type:        op,
+			},
+			connor.AllOp: &gql.InputObjectFieldConfig{
+				Description: allOperatorDescription,
+				Type:        op,
+			},
+			connor.NoneOp: &gql.InputObjectFieldConfig{
+				Description: noneOperatorDescription,
+				Type:        op,
+			},
+			connor.EqualOp: &gql.InputObjectFieldConfig{
+				Description: eqOperatorDescription,
+				Type:        gql.NewList(gql.NewNonNull(gql.DateTime)),
+			},
+			connor.NotEqualOp: &gql.InputObjectFieldConfig{
+				Description: neOperatorDescription,
+				Type:        gql.NewList(gql.NewNonNull(gql.DateTime)),
+			},
+		},
+	})
+}
+
 // Float64OperatorBlock filter block for Float types.
 func Float64OperatorBlock() *gql.InputObject {
 	return gql.NewInputObject(gql.InputObjectConfig{

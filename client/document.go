@@ -360,6 +360,22 @@ func validateFieldSchema(ctx context.Context, val any, field CollectionFieldDesc
 		}
 		return NewNormalTime(v), nil
 
+	case FieldKind_DATETIME_ARRAY:
+		getter := func(item any) (time.Time, error) { return getDateTime(ctx, item) }
+		v, err := getArray(val, getter, field.Size)
+		if err != nil {
+			return nil, err
+		}
+		return NewNormalTimeArray(v), nil
+
+	case FieldKind_NILLABLE_DATETIME_ARRAY:
+		getter := func(item any) (time.Time, error) { return getDateTime(ctx, item) }
+		v, err := getNillableArray(val, getter, field.Size)
+		if err != nil {
+			return nil, err
+		}
+		return NewNormalNillableTimeArray(v), nil
+
 	case FieldKind_NILLABLE_INT:
 		v, err := getInt64(val)
 		if err != nil {

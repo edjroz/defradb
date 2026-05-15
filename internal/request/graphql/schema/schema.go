@@ -198,6 +198,7 @@ func defaultTypes(
 		types.Float32ListOperatorBlock(float32OpBlock),
 		types.BooleanListOperatorBlock(booleanOpBlock),
 		types.StringListOperatorBlock(stringOpBlock),
+		types.DateTimeListOperatorBlock(dateTimeOpBlock),
 
 		// Filter non null scalar list blocks
 		types.NotNullIntListOperatorBlock(notNullIntOpBlock),
@@ -205,6 +206,7 @@ func defaultTypes(
 		types.NotNullFloat32ListOperatorBlock(notNullFloat32OpBlock),
 		types.NotNullBooleanListOperatorBlock(notNullBooleanOpBlock),
 		types.NotNullStringListOperatorBlock(notNullStringOpBlock),
+		types.NotNullDateTimeListOperatorBlock(dateTimeOpBlock),
 
 		// aggregate input args
 		scalarAggregateBlock,

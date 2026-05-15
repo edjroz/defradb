@@ -303,8 +303,10 @@ const (
 	FieldKind_NILLABLE_INT_ARRAY     ScalarArrayKind = 19
 	FieldKind_NILLABLE_FLOAT64_ARRAY ScalarArrayKind = 20
 	FieldKind_NILLABLE_STRING_ARRAY  ScalarArrayKind = 21
-	FieldKind_NILLABLE_FLOAT32_ARRAY ScalarArrayKind = 22
-	// TODO: Add nillable array types. See: https://github.com/sourcenetwork/defradb/issues/4060
+	FieldKind_NILLABLE_FLOAT32_ARRAY  ScalarArrayKind = 22
+	FieldKind_DATETIME_ARRAY          ScalarArrayKind = 23
+	FieldKind_NILLABLE_DATETIME_ARRAY ScalarArrayKind = 24
+	// TODO: Add remaining nillable array types (Blob, JSON). See: https://github.com/sourcenetwork/defradb/issues/4060
 )
 
 // FieldKindStringToEnumMapping maps string representations of [FieldKind] values to
@@ -323,6 +325,8 @@ var FieldKindStringToEnumMapping = map[string]FieldKind{
 	"[Int]":              FieldKind_NILLABLE_INT_ARRAY,
 	"[Int!]":             FieldKind_INT_ARRAY,
 	"DateTime":           FieldKind_NILLABLE_DATETIME,
+	"[DateTime]":         FieldKind_NILLABLE_DATETIME_ARRAY,
+	"[DateTime!]":        FieldKind_DATETIME_ARRAY,
 	"Float":              FieldKind_NILLABLE_FLOAT64,
 	"[Float]":            FieldKind_NILLABLE_FLOAT64_ARRAY,
 	"[Float!]":           FieldKind_FLOAT64_ARRAY,
@@ -423,7 +427,8 @@ func IntToFieldKind(kind uint8) FieldKind {
 	case uint8(FieldKind_BOOL_ARRAY), uint8(FieldKind_INT_ARRAY), uint8(FieldKind_FLOAT64_ARRAY),
 		uint8(FieldKind_STRING_ARRAY), uint8(FieldKind_NILLABLE_BOOL_ARRAY), uint8(FieldKind_NILLABLE_INT_ARRAY),
 		uint8(FieldKind_NILLABLE_FLOAT64_ARRAY), uint8(FieldKind_NILLABLE_STRING_ARRAY),
-		uint8(FieldKind_FLOAT32_ARRAY), uint8(FieldKind_NILLABLE_FLOAT32_ARRAY):
+		uint8(FieldKind_FLOAT32_ARRAY), uint8(FieldKind_NILLABLE_FLOAT32_ARRAY),
+		uint8(FieldKind_DATETIME_ARRAY), uint8(FieldKind_NILLABLE_DATETIME_ARRAY):
 		return ScalarArrayKind(kind)
 	default:
 		return ScalarKind(kind)
