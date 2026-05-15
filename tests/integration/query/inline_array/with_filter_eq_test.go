@@ -576,3 +576,143 @@ func TestQueryInlineNullableStringArray_WithNeqFilter_ReturnsResults(t *testing.
 
 	executeTestCase(t, test)
 }
+
+func TestQueryInlineDateTimeArray_WithEqFilter_ReturnsResults(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+					"name": "Shahzad",
+					"favouriteDateTimes": ["2026-01-21T01:41:46Z", "2025-06-15T12:00:00Z"]
+				}`,
+			},
+			&action.AddDoc{
+				Doc: `{
+					"name": "Fred",
+					"favouriteDateTimes": ["2024-12-31T23:59:59Z"]
+				}`,
+			},
+			&action.Request{
+				Request: `query {
+					Users(filter: {favouriteDateTimes: {_eq: ["2026-01-21T01:41:46Z", "2025-06-15T12:00:00Z"]}}) {
+						name
+					}
+				}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "Shahzad",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineDateTimeArray_WithNeqFilter_ReturnsResults(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+					"name": "Shahzad",
+					"favouriteDateTimes": ["2026-01-21T01:41:46Z", "2025-06-15T12:00:00Z"]
+				}`,
+			},
+			&action.AddDoc{
+				Doc: `{
+					"name": "Fred",
+					"favouriteDateTimes": ["2024-12-31T23:59:59Z"]
+				}`,
+			},
+			&action.Request{
+				Request: `query {
+					Users(filter: {favouriteDateTimes: {_neq: ["2026-01-21T01:41:46Z", "2025-06-15T12:00:00Z"]}}) {
+						name
+					}
+				}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "Fred",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineNullableDateTimeArray_WithEqFilter_ReturnsResults(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+					"name": "Shahzad",
+					"eventDates": ["2026-01-21T01:41:46Z", null, "2025-06-15T12:00:00Z"]
+				}`,
+			},
+			&action.AddDoc{
+				Doc: `{
+					"name": "Fred",
+					"eventDates": ["2024-12-31T23:59:59Z"]
+				}`,
+			},
+			&action.Request{
+				Request: `query {
+					Users(filter: {eventDates: {_eq: ["2026-01-21T01:41:46Z", null, "2025-06-15T12:00:00Z"]}}) {
+						name
+					}
+				}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "Shahzad",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineNullableDateTimeArray_WithNeqFilter_ReturnsResults(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+					"name": "Shahzad",
+					"eventDates": ["2026-01-21T01:41:46Z", null, "2025-06-15T12:00:00Z"]
+				}`,
+			},
+			&action.AddDoc{
+				Doc: `{
+					"name": "Fred",
+					"eventDates": ["2024-12-31T23:59:59Z"]
+				}`,
+			},
+			&action.Request{
+				Request: `query {
+					Users(filter: {eventDates: {_neq: ["2026-01-21T01:41:46Z", null, "2025-06-15T12:00:00Z"]}}) {
+						name
+					}
+				}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "Fred",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}

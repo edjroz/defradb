@@ -13,6 +13,7 @@ package inline_array
 
 import (
 	"testing"
+	"time"
 
 	"github.com/sourcenetwork/immutable"
 
@@ -616,6 +617,146 @@ func TestQueryInlineArrayWithNillableString(t *testing.T) {
 								immutable.Some("the first"),
 								immutable.Some("empty string"),
 								immutable.None[string](),
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineArrayWithDateTimes_Null(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+						"name": "John",
+						"favouriteDateTimes": null
+					}`,
+			},
+			&action.Request{
+				Request: `query {
+						Users {
+							name
+							favouriteDateTimes
+						}
+					}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name":               "John",
+							"favouriteDateTimes": nil,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineArrayWithDateTimes_EmptyList(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+						"name": "John",
+						"favouriteDateTimes": []
+					}`,
+			},
+			&action.Request{
+				Request: `query {
+						Users {
+							name
+							favouriteDateTimes
+						}
+					}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name":               "John",
+							"favouriteDateTimes": []time.Time{},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineArrayWithDateTimes_NotEmpty(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+						"name": "John",
+						"favouriteDateTimes": [
+							"2026-01-21T01:41:46Z",
+							"2024-12-31T23:59:59Z",
+							"2025-06-15T12:00:00Z"
+						]
+					}`,
+			},
+			&action.Request{
+				Request: `query {
+						Users {
+							name
+							favouriteDateTimes
+						}
+					}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "John",
+							"favouriteDateTimes": []time.Time{
+								time.Date(2026, 1, 21, 1, 41, 46, 0, time.UTC),
+								time.Date(2024, 12, 31, 23, 59, 59, 0, time.UTC),
+								time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC),
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	executeTestCase(t, test)
+}
+
+func TestQueryInlineArrayWithNillableDateTimes(t *testing.T) {
+	test := testUtils.TestCase{
+		Actions: []any{
+			&action.AddDoc{
+				Doc: `{
+					"name": "John",
+					"eventDates": [
+						"2026-01-21T01:41:46Z",
+						null,
+						"2025-06-15T12:00:00Z"
+					]
+				}`,
+			},
+			&action.Request{
+				Request: `query {
+					Users {
+						name
+						eventDates
+					}
+				}`,
+				Results: map[string]any{
+					"Users": []map[string]any{
+						{
+							"name": "John",
+							"eventDates": []immutable.Option[time.Time]{
+								immutable.Some(time.Date(2026, 1, 21, 1, 41, 46, 0, time.UTC)),
+								immutable.None[time.Time](),
+								immutable.Some(time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)),
 							},
 						},
 					},

@@ -29,6 +29,8 @@ var userCollectionGQLSchema = (`
 		pageRatings: [Float]
 		preferredStrings: [String!]
 		pageHeaders: [String]
+		favouriteDateTimes: [DateTime!]
+		eventDates: [DateTime]
 	}
 `)
 
