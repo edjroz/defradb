@@ -74,6 +74,24 @@ func TestInvertibleTypeJoin_Init_ClosesChildSideIfParentInitFails(t *testing.T) 
 	require.True(t, child.closeCalled)
 }
 
+// topLevelNode.Close() must visit every child even when an earlier child errors,
+// otherwise iterators on later children are stranded on the txn.
+func TestTopLevelNode_Close_CallsAllChildrenEvenIfOneErrors(t *testing.T) {
+	c1 := &trackingPlanNode{closeErr: errors.New("intentional close failure")}
+	c2 := &trackingPlanNode{}
+	c3 := &trackingPlanNode{}
+
+	node := &topLevelNode{
+		children: []planNode{c1, c2, c3},
+	}
+
+	err := node.Close()
+	require.Error(t, err)
+	require.True(t, c1.closeCalled)
+	require.True(t, c2.closeCalled)
+	require.True(t, c3.closeCalled)
+}
+
 // Same as the Init test but on Start.
 func TestInvertibleTypeJoin_Start_ClosesChildSideIfParentStartFails(t *testing.T) {
 	parent := &trackingPlanNode{startErr: errors.New("intentional parent start failure")}
