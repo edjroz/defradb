@@ -621,7 +621,10 @@ func (c *collection) validateMergeRelationDocIDs(ctx context.Context, doc *clien
 		}
 
 		exists, err := targetCol.docExistsAndNotDeleted(ctx, primaryKey)
-		if err != nil || !exists {
+		if err != nil {
+			continue
+		}
+		if !exists {
 			// Skip: the referenced doc may not have arrived yet via P2P.
 			continue
 		}
