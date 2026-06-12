@@ -24,3 +24,10 @@ func TestMakeStartCommand_HasEnableWifiAwareFlag(t *testing.T) {
 	require.NotNil(t, flag, "start command should define --enable-wifi-aware")
 	assert.Equal(t, "false", flag.DefValue)
 }
+
+func TestMakeStartCommand_HasWifiAwareBackendsFlag(t *testing.T) {
+	cmd := MakeStartCommand(context.Background())
+	flag := cmd.PersistentFlags().Lookup("wifi-aware-backends")
+	require.NotNil(t, flag, "start command should define --wifi-aware-backends")
+	assert.Equal(t, "[mdns]", flag.DefValue)
+}
