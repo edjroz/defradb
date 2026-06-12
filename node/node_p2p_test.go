@@ -34,7 +34,9 @@ func TestBuildP2POpts_WifiAware(t *testing.T) {
 	opts := options.NodeP2POptions{EnableWifiAware: true}
 
 	applied := p2p.DefaultOptions()
-	for _, opt := range buildP2POpts(&opts) {
+	p2pOpts, err := buildP2POpts(&opts)
+	require.NoError(t, err)
+	for _, opt := range p2pOpts {
 		opt(applied)
 	}
 
@@ -269,7 +271,9 @@ func TestBuildP2POpts_WifiAwareDisabledByDefault(t *testing.T) {
 	opts := options.NodeP2POptions{}
 
 	applied := p2p.DefaultOptions()
-	for _, opt := range buildP2POpts(&opts) {
+	p2pOpts, err := buildP2POpts(&opts)
+	require.NoError(t, err)
+	for _, opt := range p2pOpts {
 		opt(applied)
 	}
 

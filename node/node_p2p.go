@@ -16,6 +16,8 @@ package node
 
 import (
 	"context"
+	"strings"
+	"sync"
 
 	"github.com/sourcenetwork/corekv"
 	"github.com/sourcenetwork/go-p2p"
@@ -65,8 +67,57 @@ func (n *Node) startWifiAwareForwarding() {
 	}()
 }
 
+var (
+	wifiAwareBackendsMu sync.Mutex
+	wifiAwareBackends   = map[string]wifiaware.ServiceFactory{}
+)
+
+// RegisterWifiAwareBackend makes a named Wi-Fi Aware discovery backend
+// resolvable via the net.wifiawarebackends config (used by platform
+// embedders, e.g. the Android bridge).
+func RegisterWifiAwareBackend(name string, factory wifiaware.ServiceFactory) {
+	wifiAwareBackendsMu.Lock()
+	defer wifiAwareBackendsMu.Unlock()
+	wifiAwareBackends[name] = factory
+}
+
+// usdCtrlPath maps a "usd" or "usd:<ifname>" backend name to the
+// wpa_supplicant control socket path.
+func usdCtrlPath(name string) string {
+	if ifname, ok := strings.CutPrefix(name, "usd:"); ok {
+		return "/var/run/wpa_supplicant/" + ifname
+	}
+	return "/var/run/wpa_supplicant/wlan0"
+}
+
+// resolveWifiAwareBackends maps backend names to a single ServiceFactory,
+// combining several names with a Multi backend.
+func resolveWifiAwareBackends(names []string) (wifiaware.ServiceFactory, error) {
+	factories := make([]wifiaware.ServiceFactory, len(names))
+	for i, name := range names {
+		switch {
+		case name == "mdns":
+			factories[i] = wifiaware.MdnsFactory()
+		case name == "usd" || strings.HasPrefix(name, "usd:"):
+			factories[i] = wifiaware.UsdFactory(usdCtrlPath(name))
+		default:
+			wifiAwareBackendsMu.Lock()
+			factory, ok := wifiAwareBackends[name]
+			wifiAwareBackendsMu.Unlock()
+			if !ok {
+				return nil, NewErrUnknownWifiAwareBackend(name)
+			}
+			factories[i] = factory
+		}
+	}
+	if len(factories) == 1 {
+		return factories[0], nil
+	}
+	return wifiaware.MultiFactory(factories...), nil
+}
+
 // buildP2POpts translates node P2P options into go-p2p node options.
-func buildP2POpts(opts *options.NodeP2POptions) []p2p.NodeOpt {
+func buildP2POpts(opts *options.NodeP2POptions) ([]p2p.NodeOpt, error) {
 	var p2pOpts []p2p.NodeOpt
 	if len(opts.ListenAddresses) > 0 {
 		p2pOpts = append(p2pOpts, p2p.WithListenAddresses(opts.ListenAddresses...))
@@ -86,8 +137,17 @@ func buildP2POpts(opts *options.NodeP2POptions) []p2p.NodeOpt {
 	}
 	if opts.EnableWifiAware {
 		p2pOpts = append(p2pOpts, p2p.WithEnableWifiAware(true))
+		// A bare ["mdns"] (or nothing) keeps go-p2p's built-in mdns default.
+		if len(opts.WifiAwareBackends) > 0 &&
+			!(len(opts.WifiAwareBackends) == 1 && opts.WifiAwareBackends[0] == "mdns") {
+			factory, err := resolveWifiAwareBackends(opts.WifiAwareBackends)
+			if err != nil {
+				return nil, err
+			}
+			p2pOpts = append(p2pOpts, p2p.WithWifiAwareFactory(factory))
+		}
 	}
-	return p2pOpts
+	return p2pOpts, nil
 }
 
 func (n *Node) startP2P(ctx context.Context, store corekv.ReaderWriter, chunkSize immutable.Option[int]) error {
@@ -95,7 +155,10 @@ func (n *Node) startP2P(ctx context.Context, store corekv.ReaderWriter, chunkSiz
 		return nil
 	}
 
-	p2pOpts := buildP2POpts(&n.opts.P2P)
+	p2pOpts, err := buildP2POpts(&n.opts.P2P)
+	if err != nil {
+		return err
+	}
 	p2pOpts = append(p2pOpts, p2p.WithBlockstore(datastore.P2PBlockstoreFrom(store, chunkSize)))
 
 	peer, err := p2p.NewPeer(ctx, p2pOpts...)
