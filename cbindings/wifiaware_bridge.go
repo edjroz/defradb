@@ -64,6 +64,10 @@ func (b *cBridge) snapshot() (string, []byte, uint64, bool) {
 	return b.serviceName, b.ssi, b.generation, b.running
 }
 
+// bridgeHolders maps *node.Node to its *bridgeHolder for the exported
+// callback entry points. Entries are removed in CloseNode.
+var bridgeHolders sync.Map
+
 // bridgeHolder routes platform callbacks to the latest BridgeService: the
 // node restarts the backend on address changes, replacing the service the
 // factory produced earlier.

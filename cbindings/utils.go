@@ -60,6 +60,8 @@ type GoNodeInitOptions struct {
 	EnablePubSub              int
 	EnableRelay               int
 	EnableClearBackoffOnRetry int
+	EnableWifiAware           int
+	WifiAwareBackends         string // comma-separated
 	P2PPrivateKey             []byte
 
 	// HTTP options

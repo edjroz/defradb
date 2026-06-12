@@ -139,6 +139,8 @@ func convertNodeInitOptionsToGoNodeInitOptions(cOptions C.NodeInitOptions) (GoNo
 		EnablePubSub:              int(cOptions.enablePubSub),
 		EnableRelay:               int(cOptions.enableRelay),
 		EnableClearBackoffOnRetry: int(cOptions.enableClearBackoffOnRetry),
+		EnableWifiAware:           int(cOptions.enableWifiAware),
+		WifiAwareBackends:         C.GoString(cOptions.wifiAwareBackends),
 		P2PPrivateKey:             p2pPrivateKey,
 		HTTPAddress:               C.GoString(cOptions.httpAddress),
 		HTTPAllowedOrigins:        C.GoString(cOptions.httpAllowedOrigins),

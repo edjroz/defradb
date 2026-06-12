@@ -31,6 +31,7 @@ func CloseNode(nodePtr C.uintptr_t) C.Result {
 	if err != nil {
 		return returnC(GoCResult{1, err.Error(), ""})
 	}
+	bridgeHolders.Delete(node)
 	cgo.Handle(nodePtr).Delete()
 	return returnC(GoCResult{0, "", ""})
 }

@@ -18,6 +18,7 @@ import "C"
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -122,6 +123,18 @@ func NewNode(cOptions C.NodeInitOptions) C.NewNodeResult {
 	if gocOptions.EnableClearBackoffOnRetry != 0 {
 		opts.P2P().SetEnableClearBackoffOnRetry(true)
 	}
+	var holder *bridgeHolder
+	if gocOptions.EnableWifiAware != 0 {
+		opts.P2P().SetEnableWifiAware(true)
+		backends := splitCommaSeparatedString(gocOptions.WifiAwareBackends)
+		if len(backends) > 0 {
+			opts.P2P().SetWifiAwareBackends(backends...)
+		}
+		if slices.Contains(backends, "bridge") {
+			holder = newBridgeHolder()
+			node.RegisterWifiAwareBackend("bridge", holder.factory())
+		}
+	}
 	if len(gocOptions.P2PPrivateKey) > 0 {
 		opts.P2P().SetPrivateKey(gocOptions.P2PPrivateKey)
 	}
@@ -182,6 +195,9 @@ func NewNode(cOptions C.NodeInitOptions) C.NewNodeResult {
 	err = n.Start(ctx)
 	if err != nil {
 		return returnNewNodeResultC(1, err.Error(), nil)
+	}
+	if holder != nil {
+		bridgeHolders.Store(n, holder)
 	}
 	return returnNewNodeResultC(0, "", n)
 }

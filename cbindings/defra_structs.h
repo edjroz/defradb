@@ -65,6 +65,8 @@ typedef struct {
     int enablePubSub;
     int enableRelay;
     int enableClearBackoffOnRetry;
+    int enableWifiAware;
+    const char* wifiAwareBackends;     // comma-separated; "bridge" for platform-driven NAN
     const uint8_t* p2pPrivateKey;
     int p2pPrivateKeyLen;
 
