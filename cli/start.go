@@ -103,6 +103,7 @@ func MakeStartCommand(ctx context.Context) *cobra.Command {
 				SetEnablePubSub(cfg.GetBool("net.pubSubEnabled")).
 				SetEnableRelay(cfg.GetBool("net.relay")).
 				SetEnableWifiAware(cfg.GetBool("net.wifiAwareEnabled")).
+				SetWifiAwareBackends(cfg.GetStringSlice("net.wifiAwareBackends")...).
 				SetBootstrapPeers(cfg.GetStringSlice("net.peers")...)
 			opts.HTTP().
 				SetAddress(cfg.GetString("api.address")).
