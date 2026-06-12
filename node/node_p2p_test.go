@@ -136,6 +136,49 @@ func TestForwardWifiAwareEvents_PublishesPeerLost(t *testing.T) {
 	close(events)
 }
 
+func TestResolveWifiAwareBackends_UnknownName_Error(t *testing.T) {
+	_, err := resolveWifiAwareBackends([]string{"nope"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "nope")
+}
+
+func TestResolveWifiAwareBackends_UsdInterfaceSyntax(t *testing.T) {
+	require.Equal(t, "/var/run/wpa_supplicant/wlan0", usdCtrlPath("usd"))
+	require.Equal(t, "/var/run/wpa_supplicant/wlan1", usdCtrlPath("usd:wlan1"))
+}
+
+func TestResolveWifiAwareBackends_RegisteredBackend(t *testing.T) {
+	medium := wifiaware.NewMedium()
+	RegisterWifiAwareBackend("test-fake", medium.Factory())
+
+	factory, err := resolveWifiAwareBackends([]string{"test-fake"})
+	require.NoError(t, err)
+	require.NotNil(t, factory)
+}
+
+func TestBuildP2POpts_WifiAwareBackends_NonDefault_SetsFactory(t *testing.T) {
+	medium := wifiaware.NewMedium()
+	RegisterWifiAwareBackend("test-fake-2", medium.Factory())
+
+	apply := func(backends []string) *p2p.Options {
+		opts := options.NodeP2POptions{EnableWifiAware: true, WifiAwareBackends: backends}
+		applied := p2p.DefaultOptions()
+		p2pOpts, err := buildP2POpts(&opts)
+		require.NoError(t, err)
+		for _, opt := range p2pOpts {
+			opt(applied)
+		}
+		return applied
+	}
+
+	require.True(t, apply([]string{"test-fake-2"}).WifiAwareFactory.HasValue(),
+		"non-default backend list should inject a factory")
+	require.False(t, apply([]string{"mdns"}).WifiAwareFactory.HasValue(),
+		"plain mdns keeps go-p2p's built-in default")
+	require.False(t, apply(nil).WifiAwareFactory.HasValue(),
+		"empty backend list keeps go-p2p's built-in default")
+}
+
 func TestNode_Start_WithWifiAware_ForwardsEvents(t *testing.T) {
 	ctx := context.Background()
 	n, err := New(ctx,
