@@ -67,6 +67,13 @@ platform app drives the radio through four C-ABI exports
 `WifiAwareDecodeSSI`). See the demo app and device runbook in
 `examples/android-wifiaware/`.
 
+## Testing
+
+See [wifi-aware-testing.md](./wifi-aware-testing.md) for the tiered guide
+covering every environment: automated suites, single-machine mDNS, Docker
+meshes, multi-machine LANs, Raspberry Pi (mDNS + NAN-USD), Android devices,
+and hybrid mixed-backend setups.
+
 ## Backlog: iOS
 
 iOS 26 introduced a public WiFiAware framework, Swift-only and app-bound — no
