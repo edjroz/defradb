@@ -75,13 +75,22 @@ https://docs.libp2p.io/concepts/circuit-relay/
 
 ## `net.wifiawareenabled`
 
-Enable Wi-Fi Aware local mesh peer discovery (mDNS-backed). Defaults to `false`.
+Enable Wi-Fi Aware local mesh peer discovery. Defaults to `false`.
 
 Nodes on the same local network discover and connect to each other
 automatically, without configuring `net.peers`. To be reachable across
 machines the node must listen on a non-loopback address, e.g.
 `net.p2paddresses: [/ip4/0.0.0.0/tcp/9171]`, and the network must permit
 multicast between clients.
+
+## `net.wifiawarebackends`
+
+Discovery backends to run when Wi-Fi Aware is enabled. Defaults to `[mdns]`.
+
+Supported values: `mdns` (any LAN), `usd` or `usd:<ifname>` (true NAN via
+wpa_supplicant unsynchronized service discovery on Linux; requires
+wpa_supplicant >= 2.11 built with `CONFIG_NAN_USD=y`). Multiple backends run
+simultaneously with a merged peer stream. See `docs/wifi-aware.md`.
 
 ## `log.level`
 
