@@ -296,9 +296,15 @@ func MakeStartCommand(ctx context.Context) *cobra.Command {
 	cmd.PersistentFlags().Bool(
 		"enable-wifi-aware",
 		cfg.GetBool(config.ConfigFlags["enable-wifi-aware"]),
-		"Enable Wi-Fi Aware local mesh peer discovery (mDNS-backed); nodes on the "+
+		"Enable Wi-Fi Aware local mesh peer discovery; nodes on the "+
 			"same network find and connect to each other automatically. Requires a "+
 			"non-loopback p2paddr, e.g. /ip4/0.0.0.0/tcp/9171",
+	)
+	cmd.PersistentFlags().StringSlice(
+		"wifi-aware-backends",
+		cfg.GetStringSlice(config.ConfigFlags["wifi-aware-backends"]),
+		"Wi-Fi Aware discovery backends to run (mdns, usd, usd:<ifname>); "+
+			"multiple backends run simultaneously",
 	)
 	cmd.PersistentFlags().StringArray(
 		"allowed-origins",
