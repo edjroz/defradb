@@ -109,6 +109,9 @@ type NodeP2POptions struct {
 	EnableClearBackoffOnRetry bool
 	// EnableWifiAware enables Wi-Fi Aware local mesh peer discovery.
 	EnableWifiAware bool
+	// WifiAwareBackends names the discovery backends to run when
+	// EnableWifiAware is set (e.g. "mdns", "usd", "usd:<ifname>").
+	WifiAwareBackends []string
 	// PrivateKey is the private key for the P2P node.
 	PrivateKey []byte
 }
@@ -503,6 +506,12 @@ func (sb *NodeP2POptionsBuilder) SetEnableClearBackoffOnRetry(enable bool) *Node
 // SetEnableWifiAware sets whether Wi-Fi Aware local mesh discovery is enabled.
 func (sb *NodeP2POptionsBuilder) SetEnableWifiAware(enable bool) *NodeP2POptionsBuilder {
 	sb.append(func(opts *NodeP2POptions) { opts.EnableWifiAware = enable })
+	return sb
+}
+
+// SetWifiAwareBackends sets the Wi-Fi Aware discovery backends to run.
+func (sb *NodeP2POptionsBuilder) SetWifiAwareBackends(backends ...string) *NodeP2POptionsBuilder {
+	sb.append(func(opts *NodeP2POptions) { opts.WifiAwareBackends = backends })
 	return sb
 }
 
