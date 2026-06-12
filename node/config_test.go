@@ -38,3 +38,8 @@ func TestSetEnableWifiAware(t *testing.T) {
 	opts := utils.NewOptions(options.Node().P2P().SetEnableWifiAware(true).Node())
 	assert.Equal(t, true, opts.P2P.EnableWifiAware)
 }
+
+func TestSetWifiAwareBackends(t *testing.T) {
+	opts := utils.NewOptions(options.Node().P2P().SetWifiAwareBackends("mdns", "usd").Node())
+	assert.Equal(t, []string{"mdns", "usd"}, opts.P2P.WifiAwareBackends)
+}
