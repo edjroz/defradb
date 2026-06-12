@@ -59,6 +59,7 @@ func TestLoadConfigNotExist(t *testing.T) {
 	assert.Equal(t, []string{}, cfg.GetStringSlice("net.peers"))
 	assert.True(t, cfg.IsSet("net.wifiawareenabled"), "wifi-aware config key should have a default")
 	assert.Equal(t, false, cfg.GetBool("net.wifiawareenabled"))
+	assert.Equal(t, []string{"mdns"}, cfg.GetStringSlice("net.wifiawarebackends"))
 
 	assert.Equal(t, "info", cfg.GetString("log.level"))
 	assert.Equal(t, "stderr", cfg.GetString("log.output"))
