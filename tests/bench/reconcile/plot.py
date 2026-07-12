@@ -639,6 +639,38 @@ def main():
             ],
             xlog=False, ylog=True, xfmt=lambda v: f"{v:.0f}", yfmt=fmt_bytes))
 
+    # 21. Multi-peer star. The parked plan predicted RIBLT's broadcastability would
+    # make total network bytes "diverge sharply" from RBSR's per-edge sessions as the
+    # star grows. Modelled, it does NOT: on a star of point-to-point TCP links a
+    # coded-symbol stream still has to traverse each link, so RIBLT is linear in edges
+    # exactly as negentropy is (whose measured bytes are exactly 9x at 10 nodes vs 1x
+    # at 2 -- one session per edge). The lines come out parallel. RIBLT's win here is
+    # its per-session win restated, not a new compounding effect -- and the real
+    # broadcast property (hub originates once, holds no per-peer state) is invisible to
+    # this metric. Charting it is how we retire the claim rather than repeat it.
+    if os.path.exists(xd_path):
+        XD_DIFF = 1  # tiny-diff scenario: exactly one doc diverged => one differing head
+        edges = [(nodes, nodes - 1) for nodes, _ in recon]  # star: N-1 edges
+        rb_star = [(float(n), e * riblt_bytes(XD_DIFF)) for n, e in edges]
+        ratio_flat = recon[-1][1] / rb_star[-1][1] if rb_star else 0
+        written.append(line_chart(
+            "21_star_multipeer.svg",
+            "Multi-peer star: does broadcastability collapse the network cost?",
+            "Total control bytes across every link, 2->10 nodes, one diverged doc. Modelled RIBLT "
+            "is linear in edges just as negentropy is -- the lines are PARALLEL, not diverging.",
+            "nodes in the star  (hub + N-1 peers)",
+            "total network control bytes (log scale)",
+            [
+                {"label": "default doc-sync (real)", "color": BASELINE_COLOR, "points": dflt,
+                 "notes": [(dflt[-1][0], dflt[-1][1], fmt_bytes(dflt[-1][1]))]},
+                {"label": "negentropy / RBSR (real)", "color": NG_COLOR, "points": recon,
+                 "notes": [(recon[-1][0], recon[-1][1], fmt_bytes(recon[-1][1]))]},
+                {"label": "RIBLT unicast (modelled)", "color": RIBLT_COLOR, "points": rb_star,
+                 "dashed": True,
+                 "notes": [(rb_star[-1][0], rb_star[-1][1], fmt_bytes(rb_star[-1][1]))]},
+            ],
+            xlog=False, ylog=True, xfmt=lambda v: f"{v:.0f}", yfmt=fmt_bytes))
+
     # 12. The other axis (real nodes): control bytes vs DIFFERENCE size at a fixed
     # collection (500 docs). Reconciliation is O(diff · log n) — it rises with the
     # number of changed docs — while default broadcast is O(n), flat in the diff
@@ -825,6 +857,18 @@ def main():
               "same round. <b>All three protocols are cliffs; only the position differs</b> — and "
               "RIBLT's is both earliest and cheapest (at d=2: 135B vs 10.4KB vs 330KB). The "
               "partial-progress argument for RBSR is dead, and chart 18's caption no longer makes it."),
+             ("21_star_multipeer.svg",
+              "<b>x</b> = nodes in the star; <b>y</b> = total control bytes across every link, log-y. "
+              "<b>A claim from our own comparison plan, retired.</b> That plan predicted RIBLT's "
+              "broadcastability would make total network bytes <em>diverge sharply</em> from RBSR's "
+              "per-edge sessions as the star grows. Modelled, it doesn't: on a star of point-to-point "
+              "TCP links a coded-symbol stream still has to traverse each link, so RIBLT is linear in "
+              "edges exactly as negentropy is (whose measured bytes are precisely 9× at 10 nodes vs 1× "
+              "at 2 — one session per edge). <b>The lines are parallel.</b> RIBLT sits 111× below, but "
+              "that is its per-session win from chart 16 restated at network scale, not a new "
+              "compounding effect. The real broadcast property — the hub encodes <em>once</em>, holds "
+              "<em>no</em> per-peer session state, and on a true relay medium originates the bytes only "
+              "once — is genuine but invisible to this metric, which counts link bytes."),
              ("22_session_memory.svg",
               "<b>x</b> = set size n (d=2); <b>y</b> = peak session memory, log-log. <b>Another one "
               "that goes against us.</b> Our responder seals its set into a <code>SegmentTree</code> "
