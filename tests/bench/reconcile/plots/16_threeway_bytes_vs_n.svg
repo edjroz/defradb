@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+<rect width="880" height="500" fill="white"/>
+<text x="78" y="26" font-size="17" font-weight="700" fill="#222222">Three-way: control traffic to find a 2-item difference</text>
+<text x="78" y="44" font-size="12" fill="#666">Same sweep as chart 1, with the modelled RIBLT cost added. RIBLT's stream is sized by the difference alone,</text>
+<text x="78" y="59" font-size="12" fill="#666">so the shared set cancels out and the curve is FLAT in n.</text>
+<line x1="78" y1="366.6" x2="630" y2="366.6" stroke="#e6e6e6"/>
+<text x="70" y="370.6" font-size="11" fill="#444444" text-anchor="end">1.0KB</text>
+<line x1="78" y1="286.9" x2="630" y2="286.9" stroke="#e6e6e6"/>
+<text x="70" y="290.9" font-size="11" fill="#444444" text-anchor="end">10KB</text>
+<line x1="78" y1="207.1" x2="630" y2="207.1" stroke="#e6e6e6"/>
+<text x="70" y="211.1" font-size="11" fill="#444444" text-anchor="end">100KB</text>
+<line x1="78" y1="127.4" x2="630" y2="127.4" stroke="#e6e6e6"/>
+<text x="70" y="131.4" font-size="11" fill="#444444" text-anchor="end">1.0MB</text>
+<line x1="261.5" y1="86" x2="261.5" y2="436" stroke="#e6e6e6"/>
+<text x="261.5" y="454.0" font-size="11" fill="#444444" text-anchor="middle">1k</text>
+<line x1="445.7" y1="86" x2="445.7" y2="436" stroke="#e6e6e6"/>
+<text x="445.7" y="454.0" font-size="11" fill="#444444" text-anchor="middle">10k</text>
+<line x1="630.0" y1="86" x2="630.0" y2="436" stroke="#e6e6e6"/>
+<text x="630.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">100k</text>
+<line x1="78" y1="86" x2="78" y2="436" stroke="#444444"/>
+<line x1="78" y1="436" x2="630" y2="436" stroke="#444444"/>
+<text x="354" y="482" font-size="12" fill="#222222" text-anchor="middle">set size  n  (items, log scale)</text>
+<text x="20" y="261" font-size="12" fill="#222222" text-anchor="middle" transform="rotate(-90 20 261)">control bytes (log scale)</text>
+<polyline points="78.0,324.3 165.4,286.9 261.5,245.4 349.4,207.4 445.7,165.8 533.7,127.7 630.0,86.0" fill="none" stroke="#d1495b" stroke-width="2.5"/>
+<circle cx="78.0" cy="324.3" r="3.4" fill="#d1495b"/>
+<circle cx="165.4" cy="286.9" r="3.4" fill="#d1495b"/>
+<circle cx="261.5" cy="245.4" r="3.4" fill="#d1495b"/>
+<circle cx="349.4" cy="207.4" r="3.4" fill="#d1495b"/>
+<circle cx="445.7" cy="165.8" r="3.4" fill="#d1495b"/>
+<circle cx="533.7" cy="127.7" r="3.4" fill="#d1495b"/>
+<circle cx="630.0" cy="86.0" r="3.4" fill="#d1495b"/>
+<polyline points="78.0,333.6 165.4,323.7 261.5,302.6 349.4,292.4 445.7,285.6 533.7,269.8 630.0,267.5" fill="none" stroke="#2e86ab" stroke-width="2.5"/>
+<circle cx="78.0" cy="333.6" r="3.4" fill="#2e86ab"/>
+<circle cx="165.4" cy="323.7" r="3.4" fill="#2e86ab"/>
+<circle cx="261.5" cy="302.6" r="3.4" fill="#2e86ab"/>
+<circle cx="349.4" cy="292.4" r="3.4" fill="#2e86ab"/>
+<circle cx="445.7" cy="285.6" r="3.4" fill="#2e86ab"/>
+<circle cx="533.7" cy="269.8" r="3.4" fill="#2e86ab"/>
+<circle cx="630.0" cy="267.5" r="3.4" fill="#2e86ab"/>
+<polyline points="78.0,436.0 165.4,436.0 261.5,436.0 349.4,436.0 445.7,436.0 533.7,436.0 630.0,436.0" fill="none" stroke="#7d5ba6" stroke-width="2.5" stroke-dasharray="6 4"/>
+<circle cx="78.0" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="165.4" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="261.5" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="349.4" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="445.7" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="533.7" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<circle cx="630.0" cy="436.0" r="3.4" fill="#7d5ba6"/>
+<line x1="646" y1="92" x2="668" y2="92" stroke="#d1495b" stroke-width="3"/>
+<text x="674" y="96" font-size="11.5" fill="#222222">default (full-set exchange)</text>
+<line x1="646" y1="114" x2="668" y2="114" stroke="#2e86ab" stroke-width="3"/>
+<text x="674" y="118" font-size="11.5" fill="#222222">negentropy / RBSR (real)</text>
+<line x1="646" y1="136" x2="668" y2="136" stroke="#7d5ba6" stroke-width="3" stroke-dasharray="5 3"/>
+<text x="674" y="140" font-size="11.5" fill="#222222">RIBLT (modelled)</text>
+<text x="630.0" y="77.0" font-size="11" font-weight="600" fill="#d1495b" text-anchor="middle">3.3MB</text>
+<text x="630.0" y="258.5" font-size="11" font-weight="600" fill="#2e86ab" text-anchor="middle">18KB</text>
+<text x="630.0" y="427.0" font-size="11" font-weight="600" fill="#7d5ba6" text-anchor="middle">135B</text>
+</svg>

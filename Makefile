@@ -376,7 +376,7 @@ test\:bench-sync-save:
 # the modelled dataset and re-renders. plot.py is pure stdlib (no matplotlib).
 .PHONY: test\:bench-reconcile-report
 test\:bench-reconcile-report:
-	DEFRA_RECONCILE_REPORT=1 go test ./tests/bench/reconcile/ -run TestGenerateComparisonData -v
+	DEFRA_RECONCILE_REPORT=1 go test ./tests/bench/reconcile/ -run 'TestGenerate.*Data' -v
 	python3 tests/bench/reconcile/plot.py
 
 .PHONY: test\:scripts

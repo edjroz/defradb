@@ -1,0 +1,13 @@
+approach,n,d,round,cum_bytes,items_recovered
+negentropy,10001,2,0,0,0
+negentropy,10001,2,1,906,0
+negentropy,10001,2,2,3974,0
+negentropy,10001,2,3,10364,2
+negentropy,10050,100,0,0,0
+negentropy,10050,100,1,906,0
+negentropy,10050,100,2,16602,0
+negentropy,10050,100,3,151948,100
+negentropy,10500,1000,0,0,0
+negentropy,10500,1000,1,906,0
+negentropy,10500,1000,2,16602,0
+negentropy,10500,1000,3,381777,1000

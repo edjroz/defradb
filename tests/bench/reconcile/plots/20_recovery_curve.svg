@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+<rect width="880" height="500" fill="white"/>
+<text x="78" y="26" font-size="17" font-weight="700" fill="#222222">What do you keep if you abort?  (n=10k, d=100)</text>
+<text x="78" y="44" font-size="12" fill="#666">Items recovered so far vs control bytes spent so far. All three protocols are CLIFFS -- none yields partial</text>
+<text x="78" y="59" font-size="12" fill="#666">progress. Only the position of the cliff differs.</text>
+<line x1="78" y1="436.0" x2="630" y2="436.0" stroke="#e6e6e6"/>
+<text x="70" y="440.0" font-size="11" fill="#444444" text-anchor="end">0</text>
+<line x1="78" y1="366.0" x2="630" y2="366.0" stroke="#e6e6e6"/>
+<text x="70" y="370.0" font-size="11" fill="#444444" text-anchor="end">20</text>
+<line x1="78" y1="296.0" x2="630" y2="296.0" stroke="#e6e6e6"/>
+<text x="70" y="300.0" font-size="11" fill="#444444" text-anchor="end">40</text>
+<line x1="78" y1="226.0" x2="630" y2="226.0" stroke="#e6e6e6"/>
+<text x="70" y="230.0" font-size="11" fill="#444444" text-anchor="end">60</text>
+<line x1="78" y1="156.0" x2="630" y2="156.0" stroke="#e6e6e6"/>
+<text x="70" y="160.0" font-size="11" fill="#444444" text-anchor="end">80</text>
+<line x1="78" y1="86.0" x2="630" y2="86.0" stroke="#e6e6e6"/>
+<text x="70" y="90.0" font-size="11" fill="#444444" text-anchor="end">100</text>
+<line x1="78.0" y1="86" x2="78.0" y2="436" stroke="#e6e6e6"/>
+<text x="78.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">0B</text>
+<line x1="188.4" y1="86" x2="188.4" y2="436" stroke="#e6e6e6"/>
+<text x="188.4" y="454.0" font-size="11" fill="#444444" text-anchor="middle">67KB</text>
+<line x1="298.8" y1="86" x2="298.8" y2="436" stroke="#e6e6e6"/>
+<text x="298.8" y="454.0" font-size="11" fill="#444444" text-anchor="middle">134KB</text>
+<line x1="409.2" y1="86" x2="409.2" y2="436" stroke="#e6e6e6"/>
+<text x="409.2" y="454.0" font-size="11" fill="#444444" text-anchor="middle">201KB</text>
+<line x1="519.6" y1="86" x2="519.6" y2="436" stroke="#e6e6e6"/>
+<text x="519.6" y="454.0" font-size="11" fill="#444444" text-anchor="middle">268KB</text>
+<line x1="630.0" y1="86" x2="630.0" y2="436" stroke="#e6e6e6"/>
+<text x="630.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">335KB</text>
+<line x1="78" y1="86" x2="78" y2="436" stroke="#444444"/>
+<line x1="78" y1="436" x2="630" y2="436" stroke="#444444"/>
+<text x="354" y="482" font-size="12" fill="#222222" text-anchor="middle">control bytes spent (both directions)</text>
+<text x="20" y="261" font-size="12" fill="#222222" text-anchor="middle" transform="rotate(-90 20 261)">differing items recovered so far</text>
+<polyline points="78.0,436.0 630.0,436.0 630.0,436.0 630.0,436.0 630.0,86.0" fill="none" stroke="#d1495b" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline points="78.0,436.0 79.5,436.0 79.5,436.0 105.4,436.0 105.4,436.0 328.4,436.0 328.4,86.0" fill="none" stroke="#2e86ab" stroke-width="2.5"/>
+<circle cx="78.0" cy="436.0" r="3.4" fill="#2e86ab"/>
+<circle cx="79.5" cy="436.0" r="3.4" fill="#2e86ab"/>
+<circle cx="105.4" cy="436.0" r="3.4" fill="#2e86ab"/>
+<circle cx="328.4" cy="86.0" r="3.4" fill="#2e86ab"/>
+<polyline points="78.0,436.0 88.0,436.0 88.0,436.0 88.0,436.0 88.0,86.0" fill="none" stroke="#7d5ba6" stroke-width="2.5" stroke-dasharray="6 4"/>
+<line x1="646" y1="92" x2="668" y2="92" stroke="#d1495b" stroke-width="3" stroke-dasharray="5 3"/>
+<text x="674" y="96" font-size="11.5" fill="#222222">default (full-set exchange)</text>
+<line x1="646" y1="114" x2="668" y2="114" stroke="#2e86ab" stroke-width="3"/>
+<text x="674" y="118" font-size="11.5" fill="#222222">negentropy / RBSR (real)</text>
+<line x1="646" y1="136" x2="668" y2="136" stroke="#7d5ba6" stroke-width="3" stroke-dasharray="5 3"/>
+<text x="674" y="140" font-size="11.5" fill="#222222">RIBLT (modelled)</text>
+<text x="630.0" y="77.0" font-size="11" font-weight="600" fill="#d1495b" text-anchor="middle">335KB</text>
+<text x="328.4" y="77.0" font-size="11" font-weight="600" fill="#2e86ab" text-anchor="middle">152KB</text>
+<text x="88.0" y="77.0" font-size="11" font-weight="600" fill="#7d5ba6" text-anchor="middle">6.1KB</text>
+</svg>

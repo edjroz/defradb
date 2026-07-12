@@ -28,10 +28,40 @@ PLOTS = os.path.join(HERE, "plots")
 
 BASELINE_COLOR = "#d1495b"  # default full-set exchange
 NG_COLOR = "#2e86ab"        # negentropy
+RIBLT_COLOR = "#7d5ba6"     # RIBLT — modelled only, always drawn dashed
 ACCENT = "#3c8c5a"          # reduction / savings
 GRID = "#e6e6e6"
 AXIS = "#444444"
 TEXT = "#222222"
+
+# --- RIBLT analytic cost model -------------------------------------------------
+# There is NO RIBLT implementation here. Every RIBLT curve on this page is computed
+# from the cost model in Yang/Gilad/Alizadeh, "Practical Rateless Set Reconciliation"
+# (SIGCOMM'24) -- see .plans/doc-riblt-algorithm-walkthrough.md. The parameters below
+# are deliberately GENEROUS to RIBLT, matching this page's house rule of steel-manning
+# the alternative: the asymptotic 1.35 symbol overhead (the true constant is worse at
+# small d), the unframed 45B cell, and zero session/handshake overhead. The negentropy
+# curves it is plotted against are real engine output *including* framing. So the
+# contrast tilts toward RIBLT, and our conclusions from it are conservative.
+RIBLT_OVERHEAD = 1.35     # coded symbols needed per differing item
+RIBLT_CELL_BYTES = 45     # 36B CID symbol + 8B checksum + ~1B varint count, unframed
+RIBLT_BATCH = 32          # coded symbols per pull batch (proposed SymbolBatchSize cap)
+
+
+def riblt_cells(d):
+    """Coded symbols the decoder must pull to peel a difference of size d."""
+    return math.ceil(RIBLT_OVERHEAD * max(d, 1))
+
+
+def riblt_bytes(d):
+    """Control bytes: the coded-symbol stream is the entire payload (the decoder
+    replies only STOP), and it is independent of the set size n."""
+    return riblt_cells(d) * RIBLT_CELL_BYTES
+
+
+def riblt_rounds(d):
+    """One pull batch = one round-trip; a small diff decodes on the first reply."""
+    return max(1, math.ceil(riblt_cells(d) / RIBLT_BATCH))
 
 W, H = 880, 500
 # PAD_T leaves headroom for a (possibly two-line, wrapped) subtitle plus a gap so
@@ -158,19 +188,33 @@ def line_chart(filename, title, subtitle, xlabel, ylabel, series,
     cy = (PAD_T + H - PAD_B) / 2
     svg.append(f'<text x="20" y="{cy:.0f}" font-size="12" fill="{TEXT}" text-anchor="middle" transform="rotate(-90 20 {cy:.0f})">{esc(ylabel)}</text>')
 
-    # series
+    # series. step=True draws a staircase (hold y, then jump) rather than
+    # interpolating diagonally between samples — required for recovery curves,
+    # where y only changes at a round boundary and a diagonal would imply items
+    # trickling in continuously, which is exactly the thing being tested.
     for s in series:
-        pts = " ".join(f"{xa.px(x):.1f},{ya.px(y):.1f}" for x, y in s["points"])
+        raw = s["points"]
+        if s.get("step"):
+            drawn = [raw[0]]
+            for (px_, py_), (x, y) in zip(raw, raw[1:]):
+                drawn.append((x, py_))
+                drawn.append((x, y))
+        else:
+            drawn = raw
+        pts = " ".join(f"{xa.px(x):.1f},{ya.px(y):.1f}" for x, y in drawn)
         dash = ' stroke-dasharray="6 4"' if s.get("dashed") else ""
         svg.append(f'<polyline points="{pts}" fill="none" stroke="{s["color"]}" stroke-width="2.5"{dash}/>')
-        for x, y in s["points"]:
-            svg.append(f'<circle cx="{xa.px(x):.1f}" cy="{ya.px(y):.1f}" r="3.4" fill="{s["color"]}"/>')
+        if not s.get("no_markers"):
+            for x, y in raw:
+                svg.append(f'<circle cx="{xa.px(x):.1f}" cy="{ya.px(y):.1f}" r="3.4" fill="{s["color"]}"/>')
 
     # legend (right gutter)
     lx, ly = W - PAD_R + 16, PAD_T + 6
     for i, s in enumerate(series):
         yy = ly + i * 22
-        svg.append(f'<line x1="{lx}" y1="{yy}" x2="{lx+22}" y2="{yy}" stroke="{s["color"]}" stroke-width="3"/>')
+        ldash = ' stroke-dasharray="5 3"' if s.get("dashed") else ""
+        svg.append(f'<line x1="{lx}" y1="{yy}" x2="{lx+22}" y2="{yy}" stroke="{s["color"]}" '
+                   f'stroke-width="3"{ldash}/>')
         svg.append(f'<text x="{lx+28}" y="{yy+4}" font-size="11.5" fill="{TEXT}">{esc(s["label"])}</text>')
 
     # annotations
@@ -304,6 +348,135 @@ def main():
             {"label": "negentropy", "color": NG_COLOR, "points": ngr},
         ],
         xlog=True, ylog=False, xfmt=fmt_int, yfmt=lambda v: f"{v:.0f}", y_int=True))
+
+    # 16-19. Three-way contrast: default vs negentropy (RBSR) vs RIBLT.
+    # The default and negentropy curves are the same sweep data as charts 1-4; the
+    # RIBLT curves are the analytic model at the top of this file. RIBLT is drawn
+    # dashed everywhere to keep "modelled, not implemented" legible at a glance.
+    rbn = [(xn, riblt_bytes(2)) for xn, _ in bl]
+    written.append(line_chart(
+        "16_threeway_bytes_vs_n.svg",
+        "Three-way: control traffic to find a 2-item difference",
+        "Same sweep as chart 1, with the modelled RIBLT cost added. RIBLT's stream is sized "
+        "by the difference alone, so the shared set cancels out and the curve is FLAT in n.",
+        "set size  n  (items, log scale)",
+        "control bytes (log scale)",
+        [
+            {"label": "default (full-set exchange)", "color": BASELINE_COLOR, "points": bl,
+             "notes": [(bl[-1][0], bl[-1][1], fmt_bytes(bl[-1][1]))]},
+            {"label": "negentropy / RBSR (real)", "color": NG_COLOR, "points": ng,
+             "notes": [(ng[-1][0], ng[-1][1], fmt_bytes(ng[-1][1]))]},
+            {"label": "RIBLT (modelled)", "color": RIBLT_COLOR, "points": rbn, "dashed": True,
+             "notes": [(rbn[-1][0], rbn[-1][1], fmt_bytes(rbn[-1][1]))]},
+        ],
+        xlog=True, ylog=True, xfmt=fmt_int, yfmt=fmt_bytes))
+
+    rbd = [(d, riblt_bytes(d)) for d, _ in bld]
+    written.append(line_chart(
+        "17_threeway_bytes_vs_d.svg",
+        "Three-way: control traffic vs difference size  (set fixed at n=10k)",
+        "Same sweep as chart 3. RIBLT is linear in d from near zero; all three converge at "
+        "cold start (d=n), where nobody wins and the M2 full-set path is the answer.",
+        "symmetric difference  d  (items, log scale)",
+        "control bytes (log scale)",
+        # Annotate interior points only: at d=2 a centred label would hang off the
+        # left axis, and at d=n the three curves converge so their labels collide.
+        [
+            {"label": "default (full-set exchange)", "color": BASELINE_COLOR, "points": bld,
+             "notes": [(bld[1][0], bld[1][1], fmt_bytes(bld[1][1]))]},
+            {"label": "negentropy / RBSR (real)", "color": NG_COLOR, "points": ngd,
+             "notes": [(ngd[3][0], ngd[3][1], fmt_bytes(ngd[3][1]))]},
+            {"label": "RIBLT (modelled)", "color": RIBLT_COLOR, "points": rbd, "dashed": True,
+             "notes": [(rbd[3][0], rbd[3][1], fmt_bytes(rbd[3][1]))]},
+        ],
+        xlog=True, ylog=True, xfmt=fmt_int, yfmt=fmt_bytes))
+
+    # 18. The advantage RATIO, and how it decays with d -- this is the chart that
+    # answers "does RBSR overtake RIBLT on bytes for long diffs?" (modelled: no).
+    adv = [(d, yng / riblt_bytes(d)) for (d, yng) in ngd]
+    parity = [(adv[0][0], 1.0), (adv[-1][0], 1.0)]
+    written.append(line_chart(
+        "18_threeway_advantage_vs_d.svg",
+        "How RIBLT's byte advantage over negentropy decays with difference size",
+        "negentropy control bytes divided by modelled RIBLT control bytes, at n=10k. Above the "
+        "parity line, RIBLT is cheaper. The edge shrinks 77x -> 1.1x as d grows, but never inverts.",
+        "symmetric difference  d  (items, log scale)",
+        "negentropy bytes / RIBLT bytes (log scale)",
+        [
+            {"label": "RIBLT advantage (modelled)", "color": RIBLT_COLOR, "points": adv,
+             "dashed": True,
+             "notes": [(adv[0][0], adv[0][1], f"{adv[0][1]:.0f}x"),
+                       (adv[-1][0], adv[-1][1], f"{adv[-1][1]:.1f}x")]},
+            {"label": "parity (1x)", "color": AXIS, "points": parity, "dashed": True},
+        ],
+        xlog=True, ylog=True, xfmt=fmt_int, yfmt=lambda v: f"{v:.0f}x" if v >= 1 else f"{v:.1f}x"))
+
+    # 19. Round-trips: RIBLT buys negentropy's byte savings at the default's latency.
+    rbr = [(xn, riblt_rounds(2)) for xn, _ in blr]
+    written.append(line_chart(
+        "19_threeway_rounds_vs_n.svg",
+        "Three-way: round-trips vs set size  (the latency axis)",
+        "Same sweep as chart 4. RIBLT needs one pull batch for a small diff, so it sits ON the "
+        "default's line at 1 -- it takes negentropy's byte savings without negentropy's rounds.",
+        "set size  n  (items, log scale)",
+        "round-trips",
+        [
+            {"label": "negentropy / RBSR (real)", "color": NG_COLOR, "points": ngr,
+             "notes": [(ngr[-1][0], ngr[-1][1], f"{ngr[-1][1]:.0f}")]},
+            {"label": "default sync", "color": BASELINE_COLOR, "points": blr},
+            {"label": "RIBLT (modelled)", "color": RIBLT_COLOR, "points": rbr, "dashed": True,
+             "notes": [(rbr[len(rbr)//2][0], rbr[len(rbr)//2][1], "1 (overlaps default)")]},
+        ],
+        xlog=True, ylog=False, xfmt=fmt_int, yfmt=lambda v: f"{v:.0f}", y_int=True))
+
+    # 20. Recovery curve: items recovered vs control bytes spent. This chart exists
+    # to test a claim we had been making in prose -- that negentropy yields partial
+    # progress (a staircase) where RIBLT yields nothing until its peel threshold (a
+    # cliff). The measurement REFUTES it: negentropy's need/have grow only in
+    # resolveLeaf, the IDs are hash-ordered and so uniformly distributed, every range
+    # therefore hits IDListThreshold at the same depth, and every leaf resolves in the
+    # SAME round. Negentropy is a cliff too. We plot it anyway -- that is the point.
+    rec_path = os.path.join(HERE, "data", "measured_recovery.csv")
+    if os.path.exists(rec_path):
+        with open(rec_path, newline="") as f:
+            recrows = list(csv.DictReader(f))
+
+        # d=100 separates the three cliffs cleanly (6.1KB / 152KB / 335KB). d=2 and
+        # d=1000 are in the CSV too and behave identically -- zero recovered until the
+        # final round, then all of it. At d=1000 negentropy's cliff lands on top of
+        # default's (382KB vs 380KB), which is its own finding (see chart 12's
+        # crossover) but makes for an unreadable chart.
+        D_REC = 100
+        ngrec = [(float(r["cum_bytes"]), float(r["items_recovered"])) for r in recrows
+                 if r["approach"] == "negentropy" and int(r["d"]) == D_REC]
+        ngrec.sort()
+        if ngrec:
+            n_rec = next(int(r["n"]) for r in recrows if int(r["d"]) == D_REC)
+            # Modelled cliffs, drawn at the same (n, d): each recovers nothing until
+            # its threshold, then everything at once.
+            rb_cliff = riblt_bytes(D_REC)
+            bl_cliff = (n_rec + D_REC) * 33  # idUnit=33, per comparison_test.go:43-47
+            written.append(line_chart(
+                "20_recovery_curve.svg",
+                f"What do you keep if you abort?  (n={n_rec//1000}k, d={D_REC})",
+                "Items recovered so far vs control bytes spent so far. All three protocols are "
+                "CLIFFS -- none yields partial progress. Only the position of the cliff differs.",
+                "control bytes spent (both directions)",
+                "differing items recovered so far",
+                [
+                    {"label": "default (full-set exchange)", "color": BASELINE_COLOR,
+                     "points": [(0, 0), (bl_cliff, 0), (bl_cliff, D_REC)],
+                     "dashed": True, "step": True, "no_markers": True,
+                     "notes": [(bl_cliff, D_REC, fmt_bytes(bl_cliff))]},
+                    {"label": "negentropy / RBSR (real)", "color": NG_COLOR,
+                     "points": ngrec, "step": True,
+                     "notes": [(ngrec[-1][0], ngrec[-1][1], fmt_bytes(ngrec[-1][0]))]},
+                    {"label": "RIBLT (modelled)", "color": RIBLT_COLOR,
+                     "points": [(0, 0), (rb_cliff, 0), (rb_cliff, D_REC)],
+                     "dashed": True, "step": True, "no_markers": True,
+                     "notes": [(rb_cliff, D_REC, fmt_bytes(rb_cliff))]},
+                ],
+                xlog=False, ylog=False, xfmt=fmt_bytes, yfmt=fmt_int))
 
     # 7/8. M2 collection-scope collapse: default doc-sync vs M1 per-document vs M2
     # per-collection, all converging the same 10-doc set on real nodes.
@@ -545,11 +718,21 @@ def main():
 
     # index.html — grouped, each group with a blurb and each chart with a 2-line caption.
     groups = [
-        ("A · Modelled asymptotic sweep",
+        ("A · Modelled sweeps — and a modelled RIBLT contrast",
          "Synthetic sweep of the real Phase-2 negentropy engine against an idealized "
          "full-identifier baseline — the asymptotic shape at sizes too large to run "
          "end-to-end. Directional, not wall-clock; the baseline is deliberately generous, "
-         "so these <em>understate</em> the real win.",
+         "so these <em>understate</em> the real win."
+         "<br><br>"
+         "<b>Charts 16–19 add a third protocol, RIBLT, and it is a cost model — no RIBLT "
+         "code exists in this repo and nothing in those four charts was run.</b> The curves "
+         "come from <a href=\"https://dl.acm.org/doi/10.1145/3651890.3672219\">Yang et al., "
+         "SIGCOMM'24</a> and are drawn <b>dashed</b> throughout as a reminder. The model is "
+         "deliberately <b>generous to RIBLT</b> (asymptotic 1.35 symbol overhead, unframed "
+         "45-byte cell, zero handshake) and is plotted against negentropy numbers that "
+         "<em>do</em> include framing — so it flatters the alternative, and any conclusion "
+         "favourable to us is conservative. Treat it as a hypothesis to test against a real "
+         "implementation, not as a result.",
          [
              ("01_bytes_vs_n.svg",
               "<b>x</b> = set size n (diff fixed at 2); <b>y</b> = control bytes, log-log. "
@@ -564,6 +747,46 @@ def main():
              ("04_rounds_vs_n.svg",
               "<b>x</b> = set size n; <b>y</b> = round-trips. Negentropy spends 2–4 logarithmic "
               "rounds where default takes 1 — the latency price paid for the byte savings."),
+             ("16_threeway_bytes_vs_n.svg",
+              "<b>Chart 1 + modelled RIBLT.</b> <b>x</b> = set size n (diff fixed at 2); <b>y</b> = "
+              "control bytes, log-log. The shared set cancels algebraically in RIBLT's subtraction "
+              "step, so its cost is <b>flat in n</b> (135B at n=100 and at n=100k) where negentropy "
+              "still pays a log-n narrowing toll (17.5KB). Tiny diff inside a huge shared set is "
+              "RIBLT's home turf, by ~130×."),
+             ("17_threeway_bytes_vs_d.svg",
+              "<b>Chart 3 + modelled RIBLT.</b> <b>x</b> = difference size d (n fixed at 10k); "
+              "<b>y</b> = control bytes, log-log. RIBLT is linear in d from near zero. At <b>cold "
+              "start</b> (d=n) all three land within ~10% of each other — and at the framed 50B cell "
+              "RIBLT would sit <em>above</em> both. Nobody wins the cold start; that is what the M2 "
+              "full-set path is for."),
+             ("18_threeway_advantage_vs_d.svg",
+              "<b>x</b> = difference size d; <b>y</b> = negentropy bytes ÷ RIBLT bytes, log-log. The "
+              "chart that tests the intuition \"RBSR must win the long diffs\": <b>modelled, it "
+              "doesn't — not on bytes.</b> RIBLT's edge decays from 77× to 1.1× but never crosses "
+              "parity. RBSR's remaining case at large d rests on axes this chart cannot show — "
+              "<b>determinism</b> (a fixed round bound vs a probabilistic peel with a tail), "
+              "<b>range-scoped sessions</b> (any <code>[lo,hi)</code> window; RIBLT sketches whole "
+              "sets only), and <b>graceful cold-start degradation</b> toward the flat ID list. "
+              "It does <em>not</em> include partial progress — chart 20 tested that and refuted it."),
+             ("19_threeway_rounds_vs_n.svg",
+              "<b>Chart 4 + modelled RIBLT.</b> <b>x</b> = set size n; <b>y</b> = round-trips. RIBLT "
+              "sits <em>on</em> the default's line at 1 — a small diff decodes from the first pull "
+              "batch. It takes negentropy's byte savings without paying negentropy's 2–4 rounds, "
+              "which is the real prize on high-latency links. Chart 4's trade-off is the one thing "
+              "RIBLT does not have to make."),
+             ("20_recovery_curve.svg",
+              "<b>x</b> = control bytes spent so far; <b>y</b> = differing items recovered so far. "
+              "<b>A claim of ours that this chart refuted.</b> We expected negentropy to yield "
+              "partial progress (a staircase) where RIBLT yields nothing until its peel threshold "
+              "(a cliff) — so that an aborted RBSR session would keep something. <b>It doesn't.</b> "
+              "Measured, negentropy recovers <em>zero</em> items through rounds 1–2 and then "
+              "<em>all</em> of them in round 3, at every d we tested (2, 100, 1000). The cause is "
+              "structural: <code>need</code>/<code>have</code> grow only in <code>resolveLeaf</code>, "
+              "IDs are hash-ordered and so uniformly distributed, every range therefore reaches the "
+              "64-item <code>IDListThreshold</code> at the same depth, and every leaf resolves in the "
+              "same round. <b>All three protocols are cliffs; only the position differs</b> — and "
+              "RIBLT's is both earliest and cheapest (at d=2: 135B vs 10.4KB vs 330KB). The "
+              "partial-progress argument for RBSR is dead, and chart 18's caption no longer makes it."),
          ]),
         ("B · Collection convergence at broadcast cost (real nodes)",
          "Reconciliation converges a whole small collection in one session, at round-trips "
@@ -661,7 +884,9 @@ that regime, costs more outside it, and is <b>default-off</b>.</p>
 coordination bytes</b> — the cost of <em>discovering</em> what differs, <b>not</b> the
 data transferred (payload is identical either way). (2) <b>Group&nbsp;A is modelled</b>
 (a directional sweep); <b>Groups&nbsp;B–F are measured on real nodes</b>. Where a model
-and a measurement disagree, the measurement wins.</p>
+and a measurement disagree, the measurement wins. (3) Within Group&nbsp;A, <b>the RIBLT
+curves (charts 16–19, always dashed) are a paper cost model for a protocol we have not
+built</b> — a hypothesis, not evidence, and the only charts here where no code was run.</p>
 {body}
 </body></html>"""
     with open(os.path.join(HERE, "index.html"), "w") as f:
