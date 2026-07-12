@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+<rect width="880" height="500" fill="white"/>
+<text x="78" y="26" font-size="17" font-weight="700" fill="#222222">What each side must HOLD to run one session  (d=2)</text>
+<text x="78" y="44" font-size="12" fill="#666">Negentropy seals its set into a SegmentTree — O(n), paid regardless of how small the difference is. A RIBLT</text>
+<text x="78" y="59" font-size="12" fill="#666">decoder holds only the residual — O(d), flat in n.</text>
+<line x1="78" y1="380.9" x2="630" y2="380.9" stroke="#e6e6e6"/>
+<text x="70" y="384.9" font-size="11" fill="#444444" text-anchor="end">1.0KB</text>
+<line x1="78" y1="312.6" x2="630" y2="312.6" stroke="#e6e6e6"/>
+<text x="70" y="316.6" font-size="11" fill="#444444" text-anchor="end">10KB</text>
+<line x1="78" y1="244.3" x2="630" y2="244.3" stroke="#e6e6e6"/>
+<text x="70" y="248.3" font-size="11" fill="#444444" text-anchor="end">100KB</text>
+<line x1="78" y1="176.0" x2="630" y2="176.0" stroke="#e6e6e6"/>
+<text x="70" y="180.0" font-size="11" fill="#444444" text-anchor="end">1.0MB</text>
+<line x1="78" y1="107.7" x2="630" y2="107.7" stroke="#e6e6e6"/>
+<text x="70" y="111.7" font-size="11" fill="#444444" text-anchor="end">10.0MB</text>
+<line x1="78.0" y1="86" x2="78.0" y2="436" stroke="#e6e6e6"/>
+<text x="78.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">1k</text>
+<line x1="354.0" y1="86" x2="354.0" y2="436" stroke="#e6e6e6"/>
+<text x="354.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">10k</text>
+<line x1="630.0" y1="86" x2="630.0" y2="436" stroke="#e6e6e6"/>
+<text x="630.0" y="454.0" font-size="11" fill="#444444" text-anchor="middle">100k</text>
+<line x1="78" y1="86" x2="78" y2="436" stroke="#444444"/>
+<line x1="78" y1="436" x2="630" y2="436" stroke="#444444"/>
+<text x="354" y="482" font-size="12" fill="#222222" text-anchor="middle">set size  n  (items, log scale)</text>
+<text x="20" y="261" font-size="12" fill="#222222" text-anchor="middle" transform="rotate(-90 20 261)">peak session memory (log scale)</text>
+<polyline points="78.0,228.6 209.7,189.7 354.0,154.2 485.7,121.7 630.0,86.0" fill="none" stroke="#2e86ab" stroke-width="2.5"/>
+<circle cx="78.0" cy="228.6" r="3.4" fill="#2e86ab"/>
+<circle cx="209.7" cy="189.7" r="3.4" fill="#2e86ab"/>
+<circle cx="354.0" cy="154.2" r="3.4" fill="#2e86ab"/>
+<circle cx="485.7" cy="121.7" r="3.4" fill="#2e86ab"/>
+<circle cx="630.0" cy="86.0" r="3.4" fill="#2e86ab"/>
+<polyline points="78.0,263.0 209.7,263.0 354.0,263.0 485.7,263.0 630.0,263.0" fill="none" stroke="#7d5ba6" stroke-width="2.5" stroke-dasharray="1 4"/>
+<polyline points="78.0,436.0 209.7,436.0 354.0,436.0 485.7,436.0 630.0,436.0" fill="none" stroke="#7d5ba6" stroke-width="2.5" stroke-dasharray="6 4"/>
+<line x1="646" y1="92" x2="668" y2="92" stroke="#2e86ab" stroke-width="3"/>
+<text x="674" y="96" font-size="11.5" fill="#222222">negentropy SegmentTree (real)</text>
+<line x1="646" y1="114" x2="668" y2="114" stroke="#7d5ba6" stroke-width="3" stroke-dasharray="1 4"/>
+<text x="674" y="118" font-size="11.5" fill="#222222">RIBLT maintained sketch (1024 cells)</text>
+<line x1="646" y1="136" x2="668" y2="136" stroke="#7d5ba6" stroke-width="3" stroke-dasharray="5 3"/>
+<text x="674" y="140" font-size="11.5" fill="#222222">RIBLT decoder residual (modelled)</text>
+<text x="630.0" y="77.0" font-size="11" font-weight="600" fill="#2e86ab" text-anchor="middle">20.8MB</text>
+<text x="630.0" y="254.0" font-size="11" font-weight="600" fill="#7d5ba6" text-anchor="middle">53KB</text>
+<text x="630.0" y="427.0" font-size="11" font-weight="600" fill="#7d5ba6" text-anchor="middle">156B</text>
+</svg>

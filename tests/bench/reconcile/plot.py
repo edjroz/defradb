@@ -202,7 +202,9 @@ def line_chart(filename, title, subtitle, xlabel, ylabel, series,
         else:
             drawn = raw
         pts = " ".join(f"{xa.px(x):.1f},{ya.px(y):.1f}" for x, y in drawn)
-        dash = ' stroke-dasharray="6 4"' if s.get("dashed") else ""
+        # dasharray lets two series share a hue (same protocol) while staying
+        # distinguishable — cycling to a new hue would break "colour = entity".
+        dash = f' stroke-dasharray="{s.get("dasharray", "6 4")}"' if s.get("dashed") else ""
         svg.append(f'<polyline points="{pts}" fill="none" stroke="{s["color"]}" stroke-width="2.5"{dash}/>')
         if not s.get("no_markers"):
             for x, y in raw:
@@ -212,7 +214,7 @@ def line_chart(filename, title, subtitle, xlabel, ylabel, series,
     lx, ly = W - PAD_R + 16, PAD_T + 6
     for i, s in enumerate(series):
         yy = ly + i * 22
-        ldash = ' stroke-dasharray="5 3"' if s.get("dashed") else ""
+        ldash = f' stroke-dasharray="{s.get("dasharray", "5 3")}"' if s.get("dashed") else ""
         svg.append(f'<line x1="{lx}" y1="{yy}" x2="{lx+22}" y2="{yy}" stroke="{s["color"]}" '
                    f'stroke-width="3"{ldash}/>')
         svg.append(f'<text x="{lx+28}" y="{yy+4}" font-size="11.5" fill="{TEXT}">{esc(s["label"])}</text>')
@@ -477,6 +479,42 @@ def main():
                      "notes": [(rb_cliff, D_REC, fmt_bytes(rb_cliff))]},
                 ],
                 xlog=False, ylog=False, xfmt=fmt_bytes, yfmt=fmt_int))
+
+    # 22. Session memory. Our SegmentTree is O(n) and is paid whether the diff is 2
+    # items or 2000; a RIBLT decoder holds only the residual, which is O(d) and flat
+    # in n. This one goes against us on the headline number and belongs on the page
+    # for exactly that reason. The counterweight (RIBLT's encoder needs a maintained
+    # sketch, or it pays the same O(n) enumeration) is the third series.
+    RIBLT_CELL_MEM = 52   # 36B symbol + 8B checksum + 8B count, in memory (not framed)
+    SKETCH_CELLS = 1024   # a maintained sketch sized for diffs up to ~750 items
+    mem_path = os.path.join(HERE, "data", "measured_memory.csv")
+    if os.path.exists(mem_path):
+        with open(mem_path, newline="") as f:
+            memrows = list(csv.DictReader(f))
+        ngmem = sorted((float(r["n"]), float(r["heap_bytes"])) for r in memrows
+                       if r["approach"] == "negentropy")
+        if ngmem:
+            ns = [x for x, _ in ngmem]
+            rb_dec = [(x, riblt_cells(2) * RIBLT_CELL_MEM) for x in ns]
+            rb_sk = [(x, SKETCH_CELLS * RIBLT_CELL_MEM) for x in ns]
+            written.append(line_chart(
+                "22_session_memory.svg",
+                "What each side must HOLD to run one session  (d=2)",
+                "Negentropy seals its set into a SegmentTree — O(n), paid regardless of how small "
+                "the difference is. A RIBLT decoder holds only the residual — O(d), flat in n.",
+                "set size  n  (items, log scale)",
+                "peak session memory (log scale)",
+                [
+                    {"label": "negentropy SegmentTree (real)", "color": NG_COLOR, "points": ngmem,
+                     "notes": [(ngmem[-1][0], ngmem[-1][1], fmt_bytes(ngmem[-1][1]))]},
+                    {"label": f"RIBLT maintained sketch ({SKETCH_CELLS} cells)", "color": RIBLT_COLOR,
+                     "points": rb_sk, "dashed": True, "dasharray": "1 4", "no_markers": True,
+                     "notes": [(rb_sk[-1][0], rb_sk[-1][1], fmt_bytes(rb_sk[-1][1]))]},
+                    {"label": "RIBLT decoder residual (modelled)", "color": RIBLT_COLOR,
+                     "points": rb_dec, "dashed": True, "no_markers": True,
+                     "notes": [(rb_dec[-1][0], rb_dec[-1][1], fmt_bytes(rb_dec[-1][1]))]},
+                ],
+                xlog=True, ylog=True, xfmt=fmt_int, yfmt=fmt_bytes))
 
     # 7/8. M2 collection-scope collapse: default doc-sync vs M1 per-document vs M2
     # per-collection, all converging the same 10-doc set on real nodes.
@@ -787,6 +825,17 @@ def main():
               "same round. <b>All three protocols are cliffs; only the position differs</b> — and "
               "RIBLT's is both earliest and cheapest (at d=2: 135B vs 10.4KB vs 330KB). The "
               "partial-progress argument for RBSR is dead, and chart 18's caption no longer makes it."),
+             ("22_session_memory.svg",
+              "<b>x</b> = set size n (d=2); <b>y</b> = peak session memory, log-log. <b>Another one "
+              "that goes against us.</b> Our responder seals its set into a <code>SegmentTree</code> "
+              "(<code>[]Item</code> + 2n × 40-byte <code>Accumulator</code>) — <b>measured at 208 "
+              "B/item, 20.8 MB at n=100k</b> — and pays it whether the difference is 2 items or "
+              "2,000. A RIBLT decoder holds only the residual: <b>~156 B</b>, flat in n. That is the "
+              "Phase-5 ARM gate in one picture. The counterweight is real and is the dotted line: "
+              "RIBLT's <em>encoder</em> pays the same O(n) enumeration unless it maintains a standing "
+              "sketch, and that sketch is a per-commit write tax directly comparable to our measured "
+              "~4.6% ordered-index cost (chart 10) — and if a session ever needs more than its m "
+              "cells, it must re-enumerate the whole set anyway."),
          ]),
         ("B · Collection convergence at broadcast cost (real nodes)",
          "Reconciliation converges a whole small collection in one session, at round-trips "

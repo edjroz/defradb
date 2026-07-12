@@ -1,0 +1,6 @@
+approach,side,n,heap_bytes,bytes_per_item
+negentropy,responder_storage,1000,169632,169.6
+negentropy,responder_storage,3000,630872,210.3
+negentropy,responder_storage,10000,2083800,208.4
+negentropy,responder_storage,30000,6239704,208.0
+negentropy,responder_storage,100000,20801752,208.0
