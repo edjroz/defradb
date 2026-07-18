@@ -190,6 +190,14 @@ type DeleteResult struct {
 	DocIDs []string
 }
 
+// PruneResult wraps the result of a prune call.
+type PruneResult struct {
+	// Count contains the number of documents pruned from the local node.
+	Count int64
+	// DocIDs contains the DocIDs of all the documents pruned by the prune call.
+	DocIDs []string
+}
+
 // P2PCollection is the gRPC response representation of a P2P collection topic
 type P2PCollection struct {
 	// The collection ID

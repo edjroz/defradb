@@ -122,6 +122,8 @@ const (
 	NodeRefreshViewPerm
 	NodeAddViewPerm
 	NodeSetMigrationPerm
+	// NodePruneCollectionPerm is the permission required to prune documents from a collection locally.
+	NodePruneCollectionPerm
 )
 
 // RequiredResourcePermissionsForNode lists all valid resource interface permissions for
