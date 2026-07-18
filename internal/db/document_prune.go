@@ -31,6 +31,10 @@ import (
 //  2. DAG blocks + headstore keys are removed before the datastore keys that
 //     index them, so a failed run leaves no orphaned datastore key.
 //
+// Durability: step 1 (index-entry removal) is written through the caller-supplied
+// ctx txn and only becomes durable once the caller commits that txn; steps 2-5
+// hard-delete straight to the root stores and persist immediately regardless.
+//
 // Caller contract: the caller MUST already hold the collection write-lock for
 // this collection (the hard-deletes bypass the lock system via Unsafe()).
 func (c *collection) prune(
