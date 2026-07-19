@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ipfs/go-cid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sourcenetwork/corekv"
@@ -45,6 +46,20 @@ func TestPrune_RemovesTargetDocKeepsSibling(t *testing.T) {
 	require.NoError(t, err)
 	require.NotZero(t, primaryKey.DocShortID)
 
+	siblingPrimaryKey, err := col.getPrimaryKeyFromDocIDString(pruneCtx, siblingID.String())
+	require.NoError(t, err)
+	require.NotZero(t, siblingPrimaryKey.DocShortID)
+
+	// Capture each doc's DAG block CIDs before prune, via the same
+	// HeadstoreDocKey prefix that hardDeleteDocumentBlocks
+	// (internal/db/collection_truncate.go) iterates when hard-deleting blocks.
+	// This lets us prove the blockstore itself is cleaned up (not just the
+	// headstore keys that index it), and that the sibling's blocks survive.
+	targetCIDs := docBlockCIDs(t, ctx, db, primaryKey.DocShortID)
+	require.NotEmpty(t, targetCIDs, "target doc must have at least one DAG block")
+	siblingCIDs := docBlockCIDs(t, ctx, db, siblingPrimaryKey.DocShortID)
+	require.NotEmpty(t, siblingCIDs, "sibling doc must have at least one DAG block")
+
 	err = col.prune(pruneCtx, primaryKey, targetID)
 	require.NoError(t, err)
 	txn.Discard()
@@ -63,6 +78,22 @@ func TestPrune_RemovesTargetDocKeepsSibling(t *testing.T) {
 	// Sibling is untouched and still queryable.
 	require.False(t, docFullyAbsent(t, readCtx, col, siblingID),
 		"sibling doc must survive an adjacent prune")
+
+	// Blockstore assertions: the target doc's blocks must be physically gone
+	// (guards against orphaned block bytes surviving a cleared headstore key),
+	// while the sibling's blocks must remain present (guards against
+	// over-deletion of blocks that are not exclusively owned by the target).
+	blockstore := datastore.NewMultistore(db.rootstore, db.lockSet, db.blockStoreChunkSize).Blockstore()
+	for _, c := range targetCIDs {
+		has, err := blockstore.Has(ctx, c)
+		require.NoError(t, err)
+		require.False(t, has, "pruned doc's block %s must be removed from the blockstore", c)
+	}
+	for _, c := range siblingCIDs {
+		has, err := blockstore.Has(ctx, c)
+		require.NoError(t, err)
+		require.True(t, has, "sibling doc's block %s must survive an adjacent prune", c)
+	}
 }
 
 // prune must not enqueue any update event: it is a local-only physical
@@ -196,6 +227,35 @@ func countPrefix(t *testing.T, ctx context.Context, db *DB, primaryKey keys.Prim
 	require.NoError(t, hIter.Close())
 
 	return total
+}
+
+// docBlockCIDs returns the DAG block CIDs owned by the given doc short-ID, by
+// reading its headstore doc-keys under the same HeadstoreDocKey prefix that
+// hardDeleteDocumentBlocks (internal/db/collection_truncate.go) iterates when
+// hard-deleting blocks. Call this before prune to capture the CIDs whose
+// removal (or survival) needs to be verified against the blockstore afterward.
+func docBlockCIDs(t *testing.T, ctx context.Context, db *DB, docShortID uint64) []cid.Cid {
+	t.Helper()
+	headstore := datastore.NewMultistore(db.rootstore, db.lockSet, db.blockStoreChunkSize).Headstore()
+
+	prefix := keys.HeadstoreDocKey{DocShortID: docShortID}
+	iter, err := headstore.Iterator(ctx, corekv.IterOptions{Prefix: prefix.Bytes(), KeysOnly: true})
+	require.NoError(t, err)
+
+	var cids []cid.Cid
+	for {
+		hasNext, err := iter.Next()
+		require.NoError(t, err)
+		if !hasNext {
+			break
+		}
+		key, err := keys.NewHeadstoreDocKey(string(iter.Key()))
+		require.NoError(t, err)
+		cids = append(cids, key.Cid)
+	}
+	require.NoError(t, iter.Close())
+
+	return cids
 }
 
 // drain discards any messages currently pending (or arriving within a short
