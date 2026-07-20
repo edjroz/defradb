@@ -181,6 +181,19 @@ An optional filter for this delete that will limit the delete to documents
  matching the given criteria. If no matching documents are found, the operation
  will succeed, but no documents will be deleted.
 `
+	pruneDocumentsDescription string = `
+Prunes documents in this collection matching any provided criteria, physically
+ removing them from the local node only. Pruning does not propagate to other
+ nodes and does not delete the document from the network's perspective.
+`
+	pruneFilterArgDescription string = `
+An optional filter for this prune that will limit the prune to documents
+ matching the given criteria.
+`
+	pruneIDsArgDescription string = `
+An optional set of docID values that will limit the prune to documents with a
+ matching docID.
+`
 	groupFieldDescription string = `
 The group field may be used to return a set of records belonging to the group.
  It must be used alongside a 'groupBy' argument on the parent selector. It may

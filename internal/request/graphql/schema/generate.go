@@ -1288,7 +1288,17 @@ func (g *Generator) GenerateMutationInputForGQLType(obj *gql.Object) ([]*gql.Fie
 		},
 	}
 
-	return []*gql.Field{add, update, delete, upsert}, nil
+	prune := &gql.Field{
+		Name:        "prune_" + obj.Name(),
+		Description: pruneDocumentsDescription,
+		Type:        gql.NewList(obj),
+		Args: gql.FieldConfigArgument{
+			request.DocIDArgName: schemaTypes.NewArgConfig(gql.NewList(gql.NewNonNull(gql.ID)), pruneIDsArgDescription),
+			"filter":             schemaTypes.NewArgConfig(filterInput, pruneFilterArgDescription),
+		},
+	}
+
+	return []*gql.Field{add, update, delete, upsert, prune}, nil
 }
 
 func (g *Generator) genTypeFieldsEnum(obj *gql.Object) *gql.Enum {
