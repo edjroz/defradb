@@ -168,6 +168,16 @@ func (col *txnCollection) DeleteDocumentsWithFilter(
 	return col.inner.DeleteDocumentsWithFilter(ctx, filter, opts...)
 }
 
+// PruneDocument always refuses to run: a txnCollection is, by definition, bound to a
+// caller-held explicit transaction, and prune is fundamentally incompatible with running
+// inside one - it manages its own transaction(s) internally and its deletes are
+// immediate and non-transactional (see the doc comment on (*collection).prune and
+// .plans/prune-txn-conflict-decision.md). Unlike the other delegates on this type, this
+// does NOT forward to col.inner.PruneDocument: (*collection).PruneDocument's own
+// explicit-txn guard only catches a txn already present on ctx or bound directly to that
+// inner collection, neither of which is true here (the inner collection here is
+// resolved ephemerally; the explicit txn lives on col.txn instead), so this check must be
+// performed here instead.
 func (col *txnCollection) PruneDocument(
 	ctx context.Context,
 	docID client.DocID,
@@ -180,9 +190,12 @@ func (col *txnCollection) PruneDocument(
 		return false, client.ErrTransactionNotFound
 	}
 
-	return col.inner.PruneDocument(ctx, docID, opts...)
+	return false, NewErrPruneWithExplicitTxn()
 }
 
+// PruneDocumentsWithFilter always refuses to run, for the same reason as PruneDocument
+// above: a txnCollection is by definition bound to a caller-held explicit transaction,
+// which prune can never safely run inside of.
 func (col *txnCollection) PruneDocumentsWithFilter(
 	ctx context.Context,
 	filter any,
@@ -195,7 +208,7 @@ func (col *txnCollection) PruneDocumentsWithFilter(
 		return nil, client.ErrTransactionNotFound
 	}
 
-	return col.inner.PruneDocumentsWithFilter(ctx, filter, opts...)
+	return nil, NewErrPruneWithExplicitTxn()
 }
 
 func (col *txnCollection) GetDocument(

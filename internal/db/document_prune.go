@@ -42,6 +42,11 @@ type pruneTarget struct {
 // is discarded (never committed) before prune() is called, so no txn is live on ctx
 // when prune() runs its own internal txns (see .plans/prune-txn-conflict-decision.md
 // and the prune() doc comment for why that invariant matters).
+//
+// PruneDocument cannot be executed within an explicit transaction: it manages its own
+// transaction(s) internally, and its deletes are immediate and non-transactional. If
+// this collection is bound to a caller-held explicit txn (or one is already present on
+// ctx), it returns NewErrPruneWithExplicitTxn and prunes nothing.
 func (c *collection) PruneDocument(
 	ctx context.Context,
 	docID client.DocID,
@@ -54,6 +59,18 @@ func (c *collection) PruneDocument(
 	if err := c.db.checkNodeAccess(ctx, opt.Identity, acpTypes.NodePruneCollectionPerm); err != nil {
 		return false, err
 	}
+
+	// Prune cannot run inside a caller-held explicit transaction (see the doc comment
+	// on prune() and .plans/prune-txn-conflict-decision.md): it manages its own
+	// transaction(s) internally and its deletes are immediate and non-transactional.
+	// getTxnAndSetCtxForCollection reports a txn as present both when one is already
+	// on ctx and when this collection was itself resolved under an explicit txn (see
+	// newCollection/getCollections' txnIsEphemeral handling) - the same idiom used by
+	// Truncate and the other document mutators.
+	if _, _, hadTxn := getTxnAndSetCtxForCollection(ctx, c); hadTxn {
+		return false, NewErrPruneWithExplicitTxn()
+	}
+
 	ctx = identity.WithContext(ctx, opt.Identity)
 
 	primaryKey, err := c.resolvePruneTarget(ctx, docID)
@@ -110,6 +127,11 @@ func (c *collection) resolvePruneTarget(
 //     released per document by prune() itself; this is an accepted trade-off for a
 //     best-effort local prune (other operations may interleave between documents, but
 //     each document's teardown remains individually protected).
+//
+// PruneDocumentsWithFilter cannot be executed within an explicit transaction: it
+// manages its own transaction(s) internally, and its deletes are immediate and
+// non-transactional. If this collection is bound to a caller-held explicit txn (or one
+// is already present on ctx), it returns NewErrPruneWithExplicitTxn and prunes nothing.
 func (c *collection) PruneDocumentsWithFilter(
 	ctx context.Context,
 	filter any,
@@ -122,6 +144,18 @@ func (c *collection) PruneDocumentsWithFilter(
 	if err := c.db.checkNodeAccess(ctx, opt.Identity, acpTypes.NodePruneCollectionPerm); err != nil {
 		return nil, err
 	}
+
+	// Prune cannot run inside a caller-held explicit transaction (see the doc comment
+	// on prune() and .plans/prune-txn-conflict-decision.md): it manages its own
+	// transaction(s) internally and its deletes are immediate and non-transactional.
+	// getTxnAndSetCtxForCollection reports a txn as present both when one is already
+	// on ctx and when this collection was itself resolved under an explicit txn (see
+	// newCollection/getCollections' txnIsEphemeral handling) - the same idiom used by
+	// Truncate and the other document mutators.
+	if _, _, hadTxn := getTxnAndSetCtxForCollection(ctx, c); hadTxn {
+		return nil, NewErrPruneWithExplicitTxn()
+	}
+
 	ctx = identity.WithContext(ctx, opt.Identity)
 
 	// Phase A - collect.

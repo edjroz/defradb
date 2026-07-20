@@ -111,6 +111,12 @@ type Collection interface {
 	//
 	// Returns true if a document was pruned, and an ErrDocumentNotFoundOrNotAuthorized
 	// error (with a false result) if no matching document exists locally.
+	//
+	// Prune cannot be executed within an explicit transaction (e.g. a [Collection]
+	// obtained via [DB].[WithTxn]/[Txn].GetCollectionByName): it manages its own
+	// transaction(s) internally, and its deletes are immediate and non-transactional.
+	// Calling it on a collection bound to an explicit transaction returns an error and
+	// prunes nothing.
 	PruneDocument(
 		ctx context.Context,
 		docID DocID,
@@ -125,6 +131,12 @@ type Collection interface {
 	// deletes each matching document's data, block, index, and head storage directly on
 	// this node. Pruning requires node-level permission (acp/types.NodePruneCollectionPerm),
 	// separate from any document- or collection-level ACP the caller may hold.
+	//
+	// Prune cannot be executed within an explicit transaction (e.g. a [Collection]
+	// obtained via [DB].[WithTxn]/[Txn].GetCollectionByName): it manages its own
+	// transaction(s) internally, and its deletes are immediate and non-transactional.
+	// Calling it on a collection bound to an explicit transaction returns an error and
+	// prunes nothing.
 	PruneDocumentsWithFilter(
 		ctx context.Context,
 		filter any,
