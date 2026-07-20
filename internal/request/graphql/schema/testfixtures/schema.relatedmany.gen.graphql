@@ -1755,6 +1755,52 @@ type Mutation {
     ): [Book]
     """
     
+    Prunes documents in this collection matching any provided criteria, physically
+     removing them from the local node only. Pruning does not propagate to other
+     nodes and does not delete the document from the network's perspective.
+
+    """
+    prune_Author(
+        """
+        
+        An optional set of docID values that will limit the prune to documents with a
+         matching docID.
+
+        """
+        docID: [ID!]
+        """
+        
+        An optional filter for this prune that will limit the prune to documents
+         matching the given criteria.
+
+        """
+        filter: AuthorFilterArg
+    ): [Author]
+    """
+    
+    Prunes documents in this collection matching any provided criteria, physically
+     removing them from the local node only. Pruning does not propagate to other
+     nodes and does not delete the document from the network's perspective.
+
+    """
+    prune_Book(
+        """
+        
+        An optional set of docID values that will limit the prune to documents with a
+         matching docID.
+
+        """
+        docID: [ID!]
+        """
+        
+        An optional filter for this prune that will limit the prune to documents
+         matching the given criteria.
+
+        """
+        filter: BookFilterArg
+    ): [Book]
+    """
+    
     Updates documents in this collection using the data provided. Only documents
      matching any provided criteria will be updated, if no criteria are provided
      the update will be applied to all documents in the collection.
