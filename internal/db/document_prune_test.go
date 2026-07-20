@@ -35,10 +35,9 @@ func TestPrune_RemovesTargetDocKeepsSibling(t *testing.T) {
 	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
 	siblingID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
 
-	// Establish a txn-bearing context: getPrimaryKeyFromDocIDString and
-	// deleteIndexedDocWithID (called internally by prune) both resolve
-	// short-IDs via id.GetCollectionShortID/id.GetDocShortID, which require
-	// a txn to be present on the context (datastore.CtxMustGetTxn).
+	// Resolve short-IDs via a short-lived read-only txn: getPrimaryKeyFromDocIDString
+	// resolves them via id.GetCollectionShortID/id.GetDocShortID, which require a
+	// txn to be present on the context (datastore.CtxMustGetTxn).
 	pruneCtx, txn, err := ensureContextTxn(ctx, db, true)
 	require.NoError(t, err)
 
@@ -60,9 +59,13 @@ func TestPrune_RemovesTargetDocKeepsSibling(t *testing.T) {
 	siblingCIDs := docBlockCIDs(t, ctx, db, siblingPrimaryKey.DocShortID)
 	require.NotEmpty(t, siblingCIDs, "sibling doc must have at least one DAG block")
 
-	err = col.prune(pruneCtx, primaryKey, targetID)
-	require.NoError(t, err)
+	// The selection/read txn must be discarded before calling prune: prune owns
+	// its own dedicated index transaction internally and must be called with no
+	// other txn live on ctx (leveldb permits only one open txn store-wide).
 	txn.Discard()
+
+	err = col.prune(ctx, primaryKey, targetID)
+	require.NoError(t, err)
 
 	// The hard-deletes inside prune bypass the txn and write straight to the
 	// root stores, so a fresh read (rather than the txn used to drive prune,
@@ -110,11 +113,12 @@ func TestPrune_EmitsNoUpdateEvent(t *testing.T) {
 
 	pruneCtx, txn, err := ensureContextTxn(ctx, db, true)
 	require.NoError(t, err)
-	defer txn.Discard()
 
 	primaryKey, err := col.getPrimaryKeyFromDocIDString(pruneCtx, docID.String())
 	require.NoError(t, err)
-	require.NoError(t, col.prune(pruneCtx, primaryKey, docID))
+	txn.Discard()
+
+	require.NoError(t, col.prune(ctx, primaryKey, docID))
 
 	select {
 	case msg := <-sub.Message():
@@ -122,6 +126,59 @@ func TestPrune_EmitsNoUpdateEvent(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 		// success: no event
 	}
+}
+
+// prune must durably remove a pruned document's secondary-index entries. It
+// must own its own dedicated writable txn for index removal and commit it
+// before the out-of-band value-key deletes (see
+// .plans/prune-txn-conflict-decision.md) - otherwise the caller's later
+// commit of an overlapping txn raises Badger SSI ErrTxnConflict and leaves
+// the index entry orphaned. prune must therefore be callable with no other
+// txn live on ctx.
+func TestPrune_RemovesIndexEntryDurably(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+
+	indexDesc, err := col.NewIndex(ctx, client.NewIndexRequest{
+		Fields: []client.IndexedFieldDescription{{Name: "name"}},
+	})
+	require.NoError(t, err)
+
+	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
+	siblingID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	// Resolve the short-IDs under a short-lived read-only txn, then discard it
+	// before calling prune: prune owns its own index txn and must be called
+	// with no other txn live on ctx.
+	selectCtx, selectTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+
+	primaryKey, err := col.getPrimaryKeyFromDocIDString(selectCtx, targetID.String())
+	require.NoError(t, err)
+	require.NotZero(t, primaryKey.DocShortID)
+
+	require.Equal(t, 2, countIndexEntries(t, selectCtx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"sanity check: both docs must be indexed before prune")
+
+	selectTxn.Discard()
+
+	err = col.prune(ctx, primaryKey, targetID)
+	require.NoError(t, err, "prune must not surface a transaction conflict")
+
+	// Fresh, independent read (a new txn, not the selection txn's stale
+	// snapshot): proves the index entry was durably removed, not merely
+	// invisible through the txn that drove the prune.
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+
+	require.Equal(t, 1, countIndexEntries(t, readCtx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"pruned doc's secondary-index entry must be durably removed")
+
+	require.True(t, docFullyAbsent(t, readCtx, col, targetID),
+		"pruned doc must have no datastore/headstore/block keys remaining")
+	require.False(t, docFullyAbsent(t, readCtx, col, siblingID),
+		"sibling doc must survive an adjacent prune, index entry included")
 }
 
 // newPruneTestCollection creates an in-memory badger-backed DB with the given
