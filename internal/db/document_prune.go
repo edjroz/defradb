@@ -47,9 +47,18 @@ import (
 // called with NO other txn live on ctx: leveldb permits only one open txn
 // store-wide, so a live caller txn would deadlock against prune's own txn(s).
 // Callers that resolved primaryKey/docID via a selection or read txn MUST
-// discard that txn before calling prune. The caller must also already hold
-// the collection write-lock for this collection (the hard-deletes bypass the
-// lock system via Unsafe()).
+// discard that txn before calling prune. The caller must already hold the
+// collection write-lock for this collection. Hard-deletes bypass the lock
+// system's read-lock checks via Unsafe(), but still require a live datastore.Txn
+// identity on ctx for lock bookkeeping—hence the disposable lockTxn opened
+// after idxTxn closes.
+//
+// DEADLOCK HAZARD: Lock re-entrancy is keyed on txn.ID(). If the caller holds
+// the write-lock under a different txn identity than prune's internal lockTxn,
+// prune's lock acquisition will NOT get the re-entrant no-op. Instead, it will
+// block on the caller's own write lock, causing self-deadlock on the same
+// goroutine. This is an open issue to resolve when the first production caller
+// is written (see .plans/prune-txn-conflict-decision.md).
 func (c *collection) prune(
 	ctx context.Context,
 	primaryKey keys.PrimaryDataStoreKey,
