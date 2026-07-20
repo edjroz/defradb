@@ -101,6 +101,36 @@ type Collection interface {
 		opts ...options.Enumerable[options.DeleteDocumentsWithFilterOptions],
 	) (*DeleteResult, error)
 
+	// PruneDocument physically removes a single document's local state by DocID.
+	//
+	// Unlike DeleteDocument, this is local-only and non-propagating: it writes no CRDT
+	// delta, emits no update event, and is never synced to other nodes - it hard-deletes
+	// the document's data, block, index, and head storage directly on this node. Pruning
+	// requires node-level permission (acp/types.NodePruneCollectionPerm), separate from
+	// any document- or collection-level ACP the caller may hold.
+	//
+	// Returns true if a document was pruned, and an ErrDocumentNotFoundOrNotAuthorized
+	// error (with a false result) if no matching document exists locally.
+	PruneDocument(
+		ctx context.Context,
+		docID DocID,
+		opts ...options.Enumerable[options.PruneDocumentsWithFilterOptions],
+	) (bool, error)
+
+	// PruneDocumentsWithFilter physically removes every document matching filter from
+	// this node's local state.
+	//
+	// Unlike DeleteDocumentsWithFilter, this is local-only and non-propagating: it writes
+	// no CRDT delta, emits no update event, and is never synced to other nodes - it hard-
+	// deletes each matching document's data, block, index, and head storage directly on
+	// this node. Pruning requires node-level permission (acp/types.NodePruneCollectionPerm),
+	// separate from any document- or collection-level ACP the caller may hold.
+	PruneDocumentsWithFilter(
+		ctx context.Context,
+		filter any,
+		opts ...options.Enumerable[options.PruneDocumentsWithFilterOptions],
+	) (*PruneResult, error)
+
 	// GetDocument returns the document with the given DocID.
 	//
 	// Returns an ErrDocumentNotFound if a document matching the given DocID is not found.

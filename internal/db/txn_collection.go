@@ -168,6 +168,36 @@ func (col *txnCollection) DeleteDocumentsWithFilter(
 	return col.inner.DeleteDocumentsWithFilter(ctx, filter, opts...)
 }
 
+func (col *txnCollection) PruneDocument(
+	ctx context.Context,
+	docID client.DocID,
+	opts ...options.Enumerable[options.PruneDocumentsWithFilterOptions],
+) (bool, error) {
+	ctx, unlock := lockForTxn(ctx, col.txn)
+	defer unlock()
+
+	if col.txn.isClosed {
+		return false, client.ErrTransactionNotFound
+	}
+
+	return col.inner.PruneDocument(ctx, docID, opts...)
+}
+
+func (col *txnCollection) PruneDocumentsWithFilter(
+	ctx context.Context,
+	filter any,
+	opts ...options.Enumerable[options.PruneDocumentsWithFilterOptions],
+) (*client.PruneResult, error) {
+	ctx, unlock := lockForTxn(ctx, col.txn)
+	defer unlock()
+
+	if col.txn.isClosed {
+		return nil, client.ErrTransactionNotFound
+	}
+
+	return col.inner.PruneDocumentsWithFilter(ctx, filter, opts...)
+}
+
 func (col *txnCollection) GetDocument(
 	ctx context.Context,
 	docID client.DocID,
