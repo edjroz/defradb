@@ -196,6 +196,8 @@ const (
 	errCreateViewCacheIterator    string = "failed to create view cache iterator"
 	errDematerializePopulatedView string = "cannot dematerialize a materialized view that has data," +
 		" first truncate it and then try again."
+	errPruneWithExplicitTxn string = "prune cannot be executed within an explicit transaction: " +
+		"prune manages its own transaction(s) internally and performs immediate, non-transactional deletes"
 )
 
 var (
@@ -1201,4 +1203,17 @@ func NewErrIndexWithIDDoesNotExist(indexID uint32, collectionID string) error {
 		errors.NewKV("IndexID", indexID),
 		errors.NewKV("CollectionID", collectionID),
 	)
+}
+
+// NewErrPruneWithExplicitTxn returns a new error indicating that prune (PruneDocument or
+// PruneDocumentsWithFilter) was called on a collection bound to a caller-held explicit
+// transaction. Prune is fundamentally incompatible with running inside a caller-held txn:
+// it manages its own transaction(s) internally, committing index removal before its
+// out-of-band hard-deletes (see .plans/prune-txn-conflict-decision.md), and that ordering
+// is what avoids a Badger SSI ErrTxnConflict. Reusing the caller's txn would invert that
+// ordering and reintroduce the conflict; opening a second, independent txn instead would
+// deadlock leveldb (only one open txn store-wide) and silently defeat the caller's txn on
+// badger/memory.
+func NewErrPruneWithExplicitTxn() error {
+	return errors.New(errPruneWithExplicitTxn)
 }

@@ -316,6 +316,134 @@ func TestPruneDocumentsWithFilter_LevelDB_NoDeadlock(t *testing.T) {
 	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
 }
 
+// Portability regression, indexed path: TestPruneDocumentsWithFilter_LevelDB_NoDeadlock
+// above proves the two-phase design doesn't deadlock on real leveldb, but it uses a
+// non-indexed collection, so it never exercises prune()'s own dedicated index-removal
+// txn (see the prune() doc comment and .plans/prune-txn-conflict-decision.md) against
+// leveldb's one-open-txn-store-wide constraint. This test adds a secondary index so that
+// constraint is actually exercised, and additionally proves the index entry is durably
+// removed - not just that the call completes without deadlocking.
+func TestPruneDocumentsWithFilter_LevelDB_IndexedCollection_NoDeadlock(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneLevelDBTestCollection(t, ctx, `type User { name: String }`)
+
+	indexDesc, err := col.NewIndex(ctx, client.NewIndexRequest{
+		Fields: []client.IndexedFieldDescription{{Name: "name"}},
+	})
+	require.NoError(t, err)
+
+	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
+	keepID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	// Resolve the collection short-ID under a short-lived read-only txn, discarded
+	// before any other leveldb txn is opened: leveldb's NewTxn ignores its readonly
+	// parameter and always opens a genuine, store-wide, single-writer transaction (see
+	// the prune() doc comment), so holding this txn open while also calling
+	// countIndexEntries (which opens its own txn) would itself deadlock.
+	pruneCtx, txn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	primaryKey, err := col.getPrimaryKeyFromDocIDString(pruneCtx, targetID.String())
+	require.NoError(t, err)
+	require.NotZero(t, primaryKey.DocShortID)
+	txn.Discard()
+
+	require.Equal(t, 2, countIndexEntries(t, ctx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"sanity check: both docs must be indexed before prune")
+
+	done := make(chan struct{})
+	var res *client.PruneResult
+	var pruneErr error
+	go func() {
+		defer close(done)
+		res, pruneErr = col.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "John"}})
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("PruneDocumentsWithFilter (indexed) deadlocked against the leveldb single-txn constraint")
+	}
+
+	require.NoError(t, pruneErr, "PruneDocumentsWithFilter must not surface a transaction conflict")
+	require.Equal(t, int64(1), res.Count)
+	require.Equal(t, []string{targetID.String()}, res.DocIDs)
+
+	require.Equal(t, 1, countIndexEntries(t, ctx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"pruned doc's secondary-index entry must be durably removed on leveldb, with no deadlock")
+
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+
+	require.True(t, docFullyAbsent(t, readCtx, col, targetID))
+	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
+}
+
+// PruneDocumentsWithFilter must refuse to run inside a caller-held explicit
+// transaction (the db.WithTxn-style path exposed via txnCollection). prune()
+// manages its own transaction(s) internally and commits index removal before
+// its out-of-band hard-deletes (see .plans/prune-txn-conflict-decision.md and
+// the prune() doc comment); reusing the caller's txn would invert that
+// ordering and reintroduce the Badger SSI ErrTxnConflict the design exists to
+// avoid, while opening a second, independent txn deadlocks leveldb (only one
+// open txn store-wide) and silently defeats the caller's txn on badger/memory.
+// No document may be pruned when this guard fires.
+func TestPruneDocumentsWithFilter_ExplicitTxn_ReturnsError(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
+
+	txn, err := db.NewTxn(false)
+	require.NoError(t, err)
+	dbTxn, ok := txn.(*Txn)
+	require.True(t, ok)
+	defer dbTxn.Discard()
+
+	// Mirrors the real db.WithTxn(txn) path: the collection returned via the
+	// explicit txn is a txnCollection, whose PruneDocumentsWithFilter must
+	// reject the call outright rather than opening a second, independent txn.
+	txnCol, err := dbTxn.GetCollectionByName(ctx, "User")
+	require.NoError(t, err)
+
+	res, err := txnCol.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "John"}})
+	require.ErrorIs(t, err, NewErrPruneWithExplicitTxn())
+	require.Nil(t, res)
+
+	// Nothing was pruned: the target doc must still be fully present.
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+	require.False(t, docFullyAbsent(t, readCtx, col, targetID),
+		"no document may be torn down when prune refuses an explicit-txn call")
+}
+
+// PruneDocument must refuse to run inside a caller-held explicit transaction, for the
+// same reasons as TestPruneDocumentsWithFilter_ExplicitTxn_ReturnsError above.
+func TestPruneDocument_ExplicitTxn_ReturnsError(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
+
+	txn, err := db.NewTxn(false)
+	require.NoError(t, err)
+	dbTxn, ok := txn.(*Txn)
+	require.True(t, ok)
+	defer dbTxn.Discard()
+
+	txnCol, err := dbTxn.GetCollectionByName(ctx, "User")
+	require.NoError(t, err)
+
+	pruned, err := txnCol.PruneDocument(ctx, targetID)
+	require.ErrorIs(t, err, NewErrPruneWithExplicitTxn())
+	require.False(t, pruned)
+
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+	require.False(t, docFullyAbsent(t, readCtx, col, targetID),
+		"no document may be torn down when prune refuses an explicit-txn call")
+}
+
 // newPruneTestCollection creates an in-memory badger-backed DB with the given
 // schema and returns the single collection it defines, ready for document
 // mutation.
