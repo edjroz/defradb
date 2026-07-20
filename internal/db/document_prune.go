@@ -31,28 +31,74 @@ import (
 //  2. DAG blocks + headstore keys are removed before the datastore keys that
 //     index them, so a failed run leaves no orphaned datastore key.
 //
-// Durability: step 1 (index-entry removal) is written through the caller-supplied
-// ctx txn and only becomes durable once the caller commits that txn; steps 2-5
-// hard-delete straight to the root stores and persist immediately regardless.
+// Transaction model (see .plans/prune-txn-conflict-decision.md): index removal
+// runs in prune's OWN dedicated writable txn, opened here and COMMITTED before
+// the out-of-band value-key deletes in steps 2-5. Committing while the value
+// keys it read still exist is what avoids a stale read-set and the resulting
+// Badger SSI ErrTxnConflict that would otherwise orphan the index entry once a
+// caller-held txn spanning the same keys is later committed. Steps 2-5 hard-
+// delete straight to the root stores, bypassing any txn, and persist
+// immediately - they open a second, short-lived txn purely to satisfy the
+// lock system's per-operation bookkeeping (see (*datastore).collectionRLock);
+// no reads or writes are actually routed through that txn's own KV session.
 //
-// Caller contract: the caller MUST already hold the collection write-lock for
-// this collection (the hard-deletes bypass the lock system via Unsafe()).
+// Caller contract: prune holds at most ONE txn open AT A TIME (the index txn,
+// then - strictly after it has closed - the throwaway lock txn) and MUST be
+// called with NO other txn live on ctx: leveldb permits only one open txn
+// store-wide, so a live caller txn would deadlock against prune's own txn(s).
+// Callers that resolved primaryKey/docID via a selection or read txn MUST
+// discard that txn before calling prune. The caller must also already hold
+// the collection write-lock for this collection (the hard-deletes bypass the
+// lock system via Unsafe()).
 func (c *collection) prune(
 	ctx context.Context,
 	primaryKey keys.PrimaryDataStoreKey,
 	docID client.DocID,
 ) error {
-	// 1. Secondary-index entries (needs the doc's indexed field values still present).
-	if err := c.deleteIndexedDocWithID(ctx, docID); err != nil {
+	// 1. Secondary-index entries, in prune's own txn (needs the doc's indexed
+	//    field values still present), committed before the out-of-band
+	//    value-key deletes below remove those same values.
+	idxTxn, err := c.db.NewTxn(false)
+	if err != nil {
+		return err
+	}
+	// InitContext (rather than the lower-level datastore.CtxSetFromClientTxn)
+	// is required here: deleteIndexedDocWithID fetches the document to read its
+	// indexed field values, and that fetch path resolves field/collection
+	// short-IDs through caches that InitContext also seeds on ctx.
+	idxCtx := InitContext(ctx, idxTxn)
+	if err := c.deleteIndexedDocWithID(idxCtx, docID); err != nil {
+		idxTxn.Discard()
+		return err
+	}
+	// Commit while the doc's value keys still exist -> no stale read-set.
+	if err := idxTxn.Commit(); err != nil {
 		return err
 	}
 
 	systemstore := datastore.NewMultistore(c.db.rootstore, c.db.lockSet, c.db.blockStoreChunkSize).Systemstore()
 
+	// The hard-delete helpers below route their actual reads/writes straight to
+	// the root stores (via Unsafe()/corekv.SetCtxTxn(ctx, nil) below), due to
+	// store-level transaction size limits (mirrors truncate). They do, however,
+	// still touch the lock system's per-operation collection-lock bookkeeping
+	// for any keys.CollectionedKey they handle (see (*datastore).collectionRLock),
+	// which requires a live datastore.Txn identity on ctx. idxTxn cannot be
+	// reused here: it is already committed, and its lock-release hooks already
+	// fired, so re-registering them on a closed txn would leak the lock forever.
+	// A second, throwaway txn is opened strictly after idxTxn has closed (never
+	// concurrently with it), so "at most one open txn" still holds.
+	lockTxn, err := c.db.NewTxn(true)
+	if err != nil {
+		return err
+	}
+	defer lockTxn.Discard()
+
+	hardCtx := InitContext(ctx, lockTxn)
 	// Physical hard-deletes go through the root stores, outside any txn, due to
 	// store-level transaction size limits (mirrors truncate). Safe because the
 	// caller holds the collection write-lock.
-	hardCtx := corekv.SetCtxTxn(ctx, nil)
+	hardCtx = corekv.SetCtxTxn(hardCtx, nil)
 
 	// 2. DAG blocks + headstore keys (owner-edge aware: blocks still owned by
 	//    other docs are preserved).
