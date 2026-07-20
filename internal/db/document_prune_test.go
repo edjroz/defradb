@@ -19,10 +19,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sourcenetwork/corekv"
+	"github.com/sourcenetwork/corekv/leveldb"
 
 	"github.com/sourcenetwork/defradb/client"
 	"github.com/sourcenetwork/defradb/event"
 	"github.com/sourcenetwork/defradb/internal/datastore"
+	acpDB "github.com/sourcenetwork/defradb/internal/db/acp"
 	"github.com/sourcenetwork/defradb/internal/keys"
 )
 
@@ -181,12 +183,174 @@ func TestPrune_RemovesIndexEntryDurably(t *testing.T) {
 		"sibling doc must survive an adjacent prune, index entry included")
 }
 
+// PruneDocumentsWithFilter must physically tear down every document matching the
+// filter, and leave a non-matching sibling fully intact and queryable. It exercises
+// the interface-level two-phase implementation (collect under a discarded read-only
+// txn, then teardown with no txn/lock held across the loop) described in
+// .plans/prune-txn-conflict-decision.md.
+func TestPruneDocumentsWithFilter_RemovesMatching(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+	_ = mustAddDoc(t, ctx, col, `{"name": "John"}`)
+	keepID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	res, err := col.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "John"}})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), res.Count)
+	require.Len(t, res.DocIDs, 1)
+
+	// Jane remains queryable (i.e. not torn down). docFullyAbsent needs a txn on ctx
+	// (it resolves the docID's short-ID mapping), hence the fresh read-only txn.
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
+}
+
+// A filter matching no documents must succeed with an empty, non-nil result rather
+// than erroring.
+func TestPruneDocumentsWithFilter_NoMatch_ReturnsEmptyResult(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+	keepID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	res, err := col.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "NoSuchName"}})
+	require.NoError(t, err)
+	require.Equal(t, int64(0), res.Count)
+	require.Empty(t, res.DocIDs)
+
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
+}
+
+// PruneDocument on a docID that does not exist locally must return a not-found error
+// rather than panicking (getPrimaryKeyFromDocIDString returns a zero DocShortID, not
+// an error, for an absent doc - see internal/db/document.go).
+func TestPruneDocument_MissingDocID_ReturnsNotFound(t *testing.T) {
+	ctx := context.Background()
+	_, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+
+	missingDoc, err := client.NewDocFromJSON(ctx, []byte(`{"name": "Ghost"}`), col.Version())
+	require.NoError(t, err)
+
+	ok, err := col.PruneDocument(ctx, missingDoc.ID())
+	require.ErrorIs(t, err, client.ErrDocumentNotFoundOrNotAuthorized)
+	require.False(t, ok)
+}
+
+// This is the regression test the whole two-phase design exists for: pruning an
+// indexed collection through the filter interface must leave no index entry behind
+// and must not raise a transaction conflict (Badger SSI ErrTxnConflict), because
+// prune() commits its own dedicated index-removal txn before Phase B's hard-deletes,
+// and Phase A's read-only collection txn is discarded (never committed) before Phase
+// B begins.
+func TestPruneDocumentsWithFilter_IndexedCollection_NoConflict(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneTestCollection(t, ctx, `type User { name: String }`)
+
+	indexDesc, err := col.NewIndex(ctx, client.NewIndexRequest{
+		Fields: []client.IndexedFieldDescription{{Name: "name"}},
+	})
+	require.NoError(t, err)
+
+	targetID := mustAddDoc(t, ctx, col, `{"name": "John"}`)
+	keepID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	pruneCtx, txn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	primaryKey, err := col.getPrimaryKeyFromDocIDString(pruneCtx, targetID.String())
+	require.NoError(t, err)
+	require.NotZero(t, primaryKey.DocShortID)
+	require.Equal(t, 2, countIndexEntries(t, pruneCtx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"sanity check: both docs must be indexed before prune")
+	txn.Discard()
+
+	res, err := col.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "John"}})
+	require.NoError(t, err, "PruneDocumentsWithFilter must not surface a transaction conflict")
+	require.Equal(t, int64(1), res.Count)
+	require.Equal(t, []string{targetID.String()}, res.DocIDs)
+
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+
+	require.Equal(t, 1, countIndexEntries(t, readCtx, db, primaryKey.CollectionShortID, indexDesc.ID),
+		"pruned doc's secondary-index entry must be durably removed")
+	require.True(t, docFullyAbsent(t, readCtx, col, targetID))
+	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
+}
+
+// Portability regression: leveldb permits only ONE open store txn at a time
+// (github.com/sourcenetwork/corekv/leveldb doc comment). The two-phase design exists
+// specifically so PruneDocumentsWithFilter never holds two txns concurrently; this
+// proves it completes on a real leveldb-backed DB rather than deadlocking.
+func TestPruneDocumentsWithFilter_LevelDB_NoDeadlock(t *testing.T) {
+	ctx := context.Background()
+	db, col := newPruneLevelDBTestCollection(t, ctx, `type User { name: String }`)
+
+	_ = mustAddDoc(t, ctx, col, `{"name": "John"}`)
+	keepID := mustAddDoc(t, ctx, col, `{"name": "Jane"}`)
+
+	done := make(chan struct{})
+	var res *client.PruneResult
+	var pruneErr error
+	go func() {
+		defer close(done)
+		res, pruneErr = col.PruneDocumentsWithFilter(ctx, map[string]any{"name": map[string]any{"_eq": "John"}})
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("PruneDocumentsWithFilter deadlocked against the leveldb single-txn constraint")
+	}
+
+	require.NoError(t, pruneErr)
+	require.Equal(t, int64(1), res.Count)
+
+	readCtx, readTxn, err := ensureContextTxn(ctx, db, true)
+	require.NoError(t, err)
+	defer readTxn.Discard()
+	require.False(t, docFullyAbsent(t, readCtx, col, keepID))
+}
+
 // newPruneTestCollection creates an in-memory badger-backed DB with the given
 // schema and returns the single collection it defines, ready for document
 // mutation.
 func newPruneTestCollection(t *testing.T, ctx context.Context, sdl string) (*DB, *collection) {
 	t.Helper()
 	db, err := newBadgerDB(ctx)
+	require.NoError(t, err)
+	t.Cleanup(db.Close)
+
+	_, err = db.AddCollection(ctx, sdl)
+	require.NoError(t, err)
+
+	col, err := db.GetCollectionByName(ctx, "User")
+	require.NoError(t, err)
+
+	c, ok := col.(*collection)
+	require.True(t, ok)
+	return db, c
+}
+
+// newPruneLevelDBTestCollection mirrors newPruneTestCollection but backs the DB with a
+// real, disk-backed leveldb store (github.com/sourcenetwork/corekv/leveldb) instead of
+// an in-memory badger one. leveldb permits only ONE open store transaction at a time
+// (store-wide, not per-key), which is the exact constraint the two-phase prune design
+// (.plans/prune-txn-conflict-decision.md) exists to respect. Badger/Memory allow
+// concurrent txns and so cannot, by themselves, prove that constraint is honored.
+func newPruneLevelDBTestCollection(t *testing.T, ctx context.Context, sdl string) (*DB, *collection) {
+	t.Helper()
+	rootstore, err := leveldb.NewDatastore(t.TempDir(), nil)
+	require.NoError(t, err)
+
+	adminInfo, err := acpDB.NewNACInfo(ctx, "", false)
+	require.NoError(t, err)
+
+	db, err := newDB(ctx, rootstore, adminInfo)
 	require.NoError(t, err)
 	t.Cleanup(db.Close)
 
