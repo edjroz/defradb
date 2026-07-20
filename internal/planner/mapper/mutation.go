@@ -18,6 +18,7 @@ const (
 	UpdateObjects
 	DeleteObjects
 	UpsertObjects
+	PruneObjects
 )
 
 // Mutation represents a request to mutate data stored in Defra.

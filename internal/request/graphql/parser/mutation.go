@@ -96,6 +96,10 @@ func parseMutation(exe *gql.ExecutionContext, parent *gql.Object, field *ast.Fie
 		mut.Type = request.UpsertObjects
 		parseUpsertMutationArgs(mut, arguments)
 
+	case "prune":
+		mut.Type = request.PruneObjects
+		parsePruneMutationArgs(mut, arguments)
+
 	default:
 		return nil, ErrUnknownMutationName
 	}
@@ -212,6 +216,28 @@ func parseUpsertMutationArgs(mut *request.ObjectMutation, args map[string]any) {
 			if v, ok := value.(map[string]any); ok {
 				mut.UpdateInput = v
 			}
+
+		case request.FilterClause:
+			if v, ok := value.(map[string]any); ok {
+				mut.Filter = immutable.Some(request.Filter{Conditions: v})
+			}
+		}
+	}
+}
+
+func parsePruneMutationArgs(mut *request.ObjectMutation, args map[string]any) {
+	for name, value := range args {
+		switch name {
+		case request.DocIDArgName:
+			v, ok := value.([]any)
+			if !ok {
+				continue
+			}
+			docIDs := make([]string, len(v))
+			for i, v := range v {
+				docIDs[i] = v.(string)
+			}
+			mut.DocIDs = immutable.Some(docIDs)
 
 		case request.FilterClause:
 			if v, ok := value.(map[string]any); ok {
