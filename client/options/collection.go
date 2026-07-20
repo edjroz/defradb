@@ -290,6 +290,37 @@ func (b *DeleteDocumentsWithFilterOptionsBuilder) SetEnableSigning(
 	return b
 }
 
+// PruneDocumentsWithFilterOptions contains options for PruneDocumentsWithFilter operation.
+type PruneDocumentsWithFilterOptions struct {
+	// Identity is the identity of the actor performing the operation.
+	Identity immutable.Option[identity.Identity]
+}
+
+// GetIdentity returns the identity for the operation.
+func (o *PruneDocumentsWithFilterOptions) GetIdentity() immutable.Option[identity.Identity] {
+	return o.Identity
+}
+
+// PruneDocumentsWithFilterOptionsBuilder is a builder for PruneDocumentsWithFilterOptions.
+type PruneDocumentsWithFilterOptionsBuilder struct {
+	enumerableBuilder[PruneDocumentsWithFilterOptions]
+}
+
+// PruneDocuments creates a new PruneDocumentsWithFilterOptionsBuilder instance.
+func PruneDocuments() *PruneDocumentsWithFilterOptionsBuilder {
+	return &PruneDocumentsWithFilterOptionsBuilder{}
+}
+
+// SetIdentity sets the identity for the operation.
+func (b *PruneDocumentsWithFilterOptionsBuilder) SetIdentity(
+	id identity.Identity,
+) *PruneDocumentsWithFilterOptionsBuilder {
+	b.append(func(opts *PruneDocumentsWithFilterOptions) {
+		opts.Identity = immutable.Some(id)
+	})
+	return b
+}
+
 // NewCollectionIndexOptions contains options for NewIndex operation.
 type NewCollectionIndexOptions struct {
 	// Identity is the identity of the actor performing the operation.
