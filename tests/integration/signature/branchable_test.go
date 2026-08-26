@@ -33,6 +33,7 @@ func TestSignature_WithBranchableCollection_ShouldSignCollectionBlocks(t *testin
 			state.CLIClientType,
 			state.HTTPClientType,
 			state.JSClientType,
+			state.RustFFIClientType,
 		}),
 		Actions: []any{
 			&action.AddCollection{
