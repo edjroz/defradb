@@ -12,14 +12,21 @@ package p2p
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/fxamacker/cbor/v2"
+	"github.com/sourcenetwork/corekv/memory"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/sourcenetwork/defradb/event"
+	"github.com/sourcenetwork/defradb/internal/db/p2p/message"
 	"github.com/sourcenetwork/defradb/internal/db/p2p/protocol"
+	"github.com/sourcenetwork/defradb/internal/keys"
 )
 
 type dummyHost struct {
@@ -94,4 +101,54 @@ func TestHandleCompletedReplicatorRetry_ContextCanceled(t *testing.T) {
 	p := &P2P{}
 	err := p.handleCompletedReplicatorRetry(ctx, "peer1", true)
 	assert.ErrorIs(t, err, context.Canceled)
+}
+
+func TestBackpressureWait_OnlyPeerRejectionsAreTransient(t *testing.T) {
+	_, transient := backpressureWait(errors.New(peerAtCapacityMessage))
+	assert.False(t, transient, "a local error that happens to contain the text is not backpressure")
+
+	wait, transient := backpressureWait(message.NewErrPeerRejected(peerRateLimitedMessage + ": too many requests"))
+	assert.True(t, transient)
+	assert.Equal(t, 100*time.Millisecond, wait)
+
+	_, transient = backpressureWait(message.NewErrPeerRejected("unknown collection"))
+	assert.False(t, transient)
+}
+
+func TestRetryWithBackpressure_StopsOnNonTransientError(t *testing.T) {
+	calls := 0
+	rejections := []error{message.NewErrPeerRejected(peerRateLimitedMessage), message.NewErrPeerRejected("bad block")}
+	err := retryWithBackpressure(context.Background(), func() error {
+		calls++
+		return rejections[min(calls, len(rejections))-1]
+	})
+	assert.ErrorContains(t, err, "bad block")
+	assert.Equal(t, 2, calls)
+}
+
+func TestRetryWithBackpressure_CancelledWhileWaiting_ReturnsLastError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := retryWithBackpressure(ctx, func() error { return message.NewErrPeerRejected(peerAtCapacityMessage) })
+	assert.ErrorIs(t, err, message.ErrPeerRejected)
+}
+
+func TestAddReplicatorNextRetry_Restart_ReturnsToFirstInterval(t *testing.T) {
+	ctx := context.Background()
+	store := memory.NewDatastore(ctx)
+	intervals := []time.Duration{time.Minute, time.Hour}
+	key := keys.NewReplicatorRetryIDKey("peer1")
+	b, err := cbor.Marshal(retryInfo{NumRetries: 5, Retrying: true})
+	require.NoError(t, err)
+	require.NoError(t, store.Set(ctx, key.Bytes(), b))
+
+	require.NoError(t, addReplicatorNextRetry(ctx, "peer1", intervals, true, store))
+
+	b, err = store.Get(ctx, key.Bytes())
+	require.NoError(t, err)
+	var rInfo retryInfo
+	require.NoError(t, cbor.Unmarshal(b, &rInfo))
+	assert.Equal(t, 0, rInfo.NumRetries, "the next failing sweep must climb from the first interval again")
+	assert.False(t, rInfo.Retrying)
+	assert.WithinDuration(t, time.Now().Add(time.Minute), rInfo.NextRetry, 5*time.Second)
 }
