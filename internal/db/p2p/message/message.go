@@ -128,7 +128,12 @@ func Receive(stream io.Reader, peerID string, proto proto, m Message) (err error
 
 	messageChan, ok := proto.GetResponseChan(m.GetMessageID())
 	if ok {
-		messageChan <- m
+		// The channel holds one reply. Drop a duplicate rather than block, which
+		// would also skip the deferred stream close.
+		select {
+		case messageChan <- m:
+		default:
+		}
 		proto.DeleteResponseChan(m.GetMessageID())
 	}
 
@@ -175,7 +180,6 @@ func Send[ResponseType Message](
 	err = send(ctx, proto, m, peerID, protoID)
 	if err != nil {
 		proto.DeleteResponseChan(m.GetMessageID())
-		close(responseChan)
 		return resp, err
 	}
 
@@ -192,7 +196,6 @@ func Send[ResponseType Message](
 		}
 	case <-ctx.Done():
 		proto.DeleteResponseChan(m.GetMessageID())
-		close(responseChan)
 		return resp, ErrResponseTimeout
 	}
 }
@@ -221,7 +224,6 @@ func SendAsync[ResponseType Message](
 	err = send(ctx, proto, m, peerID, protoID)
 	if err != nil {
 		proto.DeleteResponseChan(m.GetMessageID())
-		close(responseChan)
 		return resp, err
 	}
 
@@ -239,7 +241,6 @@ func SendAsync[ResponseType Message](
 		case <-ctx.Done():
 			close(funcResponseChan)
 			proto.DeleteResponseChan(m.GetMessageID())
-			close(responseChan)
 		}
 	}()
 
