@@ -90,14 +90,16 @@ type proto interface {
 }
 
 // Receive takes in a network stream and store the unmarshalled message in the provided [Message]
-func Receive(stream io.Reader, peerID string, proto proto, m Message) error {
-	// Inbound handlers never use the stream after this call. libp2p releases
-	// the stream's resource-manager reservation only on a local close, so an
-	// unclosed stream holds a per-(protocol, peer) inbound slot until the
-	// connection drops; the peer's replies are refused once the slots are gone.
+func Receive(stream io.Reader, peerID string, proto proto, m Message) (err error) {
+	// Messages use a separate stream for each request and response. Release the
+	// receiving side too: reading EOF alone does not release libp2p's stream
+	// resources, and leaving them open eventually prevents further requests.
 	if closer, ok := stream.(io.Closer); ok {
-		defer closer.Close()
+		defer func() {
+			err = errors.Join(err, closer.Close())
+		}()
 	}
+
 	// Cap the read at maxMessageSize. We read one byte past the cap so we
 	// can distinguish a message that exactly fits from one that overflows:
 	// if the body is longer than maxMessageSize we reject it with
@@ -173,13 +175,14 @@ func Send[ResponseType Message](
 	err = send(ctx, proto, m, peerID, protoID)
 	if err != nil {
 		proto.DeleteResponseChan(m.GetMessageID())
+		close(responseChan)
 		return resp, err
 	}
 
 	select {
 	case respMessage := <-responseChan:
 		if respMessage.GetErrMessage() != "" {
-			return resp, errors.New(respMessage.GetErrMessage())
+			return resp, NewErrPeerRejected(respMessage.GetErrMessage())
 		}
 		switch typedResp := respMessage.(type) {
 		case ResponseType:
@@ -189,6 +192,7 @@ func Send[ResponseType Message](
 		}
 	case <-ctx.Done():
 		proto.DeleteResponseChan(m.GetMessageID())
+		close(responseChan)
 		return resp, ErrResponseTimeout
 	}
 }
@@ -217,6 +221,7 @@ func SendAsync[ResponseType Message](
 	err = send(ctx, proto, m, peerID, protoID)
 	if err != nil {
 		proto.DeleteResponseChan(m.GetMessageID())
+		close(responseChan)
 		return resp, err
 	}
 
@@ -234,6 +239,7 @@ func SendAsync[ResponseType Message](
 		case <-ctx.Done():
 			close(funcResponseChan)
 			proto.DeleteResponseChan(m.GetMessageID())
+			close(responseChan)
 		}
 	}()
 
