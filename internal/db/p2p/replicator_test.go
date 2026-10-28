@@ -20,10 +20,12 @@ import (
 
 	"github.com/fxamacker/cbor/v2"
 	"github.com/sourcenetwork/corekv/memory"
+	"github.com/sourcenetwork/immutable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sourcenetwork/defradb/event"
+	"github.com/sourcenetwork/defradb/internal/datastore"
 	"github.com/sourcenetwork/defradb/internal/db/p2p/message"
 	"github.com/sourcenetwork/defradb/internal/db/p2p/protocol"
 	"github.com/sourcenetwork/defradb/internal/keys"
@@ -151,4 +153,31 @@ func TestAddReplicatorNextRetry_Restart_ReturnsToFirstInterval(t *testing.T) {
 	assert.Equal(t, 0, rInfo.NumRetries, "the next failing sweep must climb from the first interval again")
 	assert.False(t, rInfo.Retrying)
 	assert.WithinDuration(t, time.Now().Add(time.Minute), rInfo.NextRetry, 5*time.Second)
+}
+
+type multistoreDB struct {
+	DB
+	ms *datastore.Multistore
+}
+
+func (d *multistoreDB) Multistore() *datastore.Multistore { return d.ms }
+
+func TestRetryReplicatorItems_Cancelled_ClearsRetrying(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	ms := datastore.NewMultistore(memory.NewDatastore(context.Background()), nil, immutable.None[int]())
+	key := keys.NewReplicatorRetryIDKey("peer1")
+	b, err := cbor.Marshal(retryInfo{NumRetries: 3, Retrying: true})
+	require.NoError(t, err)
+	require.NoError(t, ms.Peerstore().Set(ctx, key.Bytes(), b))
+	p := &P2P{db: &multistoreDB{ms: ms}}
+
+	cancel()
+	p.retryReplicatorItems(ctx, "peer1")
+
+	b, err = ms.Peerstore().Get(context.Background(), key.Bytes())
+	require.NoError(t, err)
+	var rInfo retryInfo
+	require.NoError(t, cbor.Unmarshal(b, &rInfo))
+	assert.False(t, rInfo.Retrying, "a stale flag makes retryReplicators skip this replicator for good")
+	assert.Equal(t, 3, rInfo.NumRetries)
 }

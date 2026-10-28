@@ -749,11 +749,13 @@ func (p *P2P) retryReplicatorItems(ctx context.Context, peerID string) {
 
 	ranToCompletion, anyDocsFailed, anyDocsDelivered := p.retryReplicatorDocs(ctx, peerID)
 	if !ranToCompletion {
+		p.clearReplicatorRetrying(ctx, peerID)
 		return
 	}
 
 	ranToCompletion, anyColsFailed, anyColsDelivered := p.retryReplicatorCols(ctx, peerID)
 	if !ranToCompletion {
+		p.clearReplicatorRetrying(ctx, peerID)
 		return
 	}
 
@@ -773,6 +775,24 @@ func (p *P2P) retryReplicatorItems(ctx context.Context, peerID string) {
 	}
 	if err != nil {
 		log.ErrorContextE(ctx, "Failed to handle completed replicator retry", err)
+	}
+}
+
+// clearReplicatorRetrying clears the Retrying flag of a sweep that ctx cancelled. Nothing else
+// clears it, so retryReplicators would skip this replicator from then on, after a restart too.
+// It writes past the cancel on purpose and schedules the next sweep right away.
+func (p *P2P) clearReplicatorRetrying(ctx context.Context, peerID string) {
+	p.handleRetryMutex.Lock()
+	defer p.handleRetryMutex.Unlock()
+	err := addReplicatorNextRetry(
+		context.WithoutCancel(ctx),
+		peerID,
+		[]time.Duration{0},
+		false,
+		p.db.Multistore().Peerstore(),
+	)
+	if err != nil {
+		log.ErrorContextE(ctx, "Failed to clear replicator retrying flag", err)
 	}
 }
 
