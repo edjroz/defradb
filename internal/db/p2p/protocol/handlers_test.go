@@ -18,8 +18,9 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/sourcenetwork/immutable"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sourcenetwork/immutable"
 
 	"github.com/sourcenetwork/defradb/client"
 )
