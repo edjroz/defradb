@@ -56,6 +56,7 @@ func TestSignatureACP_IfHasNoAccessToDoc_ShouldError(t *testing.T) {
 			// Creating of signed documents over HTTP is not supported yet, because signing
 			// requires a private key which we do not pass over HTTP.
 			state.GoClientType,
+			state.RustFFIClientType,
 		}),
 		Actions: []any{
 			testUtils.AddDACPolicy{
@@ -101,6 +102,7 @@ func TestSignatureACP_IfHasAccessToDoc_ValidateSignature(t *testing.T) {
 			// Creating of signed documents over HTTP is not supported yet, because signing
 			// requires a private key which we do not pass over HTTP.
 			state.GoClientType,
+			state.RustFFIClientType,
 		}),
 		Actions: []any{
 			testUtils.AddDACPolicy{

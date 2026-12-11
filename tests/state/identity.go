@@ -147,5 +147,7 @@ func generateIdentity(s *State, keyType crypto.KeyType) acpIdentity.Identity {
 	identity, err := acpIdentity.FromPrivateKey(privateKey)
 	require.NoError(s.T, err)
 
+	registerIdentityIfNeeded(s, identity)
+
 	return identity
 }
