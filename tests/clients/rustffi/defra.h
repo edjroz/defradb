@@ -105,8 +105,8 @@ typedef struct NodeInitOptions {
    */
   int in_memory;
   /*
-   Storage backend name: "redb" (default), "fjall", "rocksdb", "memory".
-   Null uses "redb" for persistent or "memory" for in-memory.
+   Storage backend name: "regolith" (default) or "memory".
+   Null uses "regolith" for persistent or "memory" for in-memory.
    */
   const char *datastore_backend;
   /*
@@ -1134,6 +1134,18 @@ struct FfiResult patch_collection(uintptr_t node_ptr,
 struct FfiResult truncate_collection(uintptr_t node_ptr,
                                      const char *identity_did,
                                      const char *name);
+
+/*
+ Truncate documents matching a JSON filter while preserving the collection schema.
+
+ # Safety
+
+ `name` and `filter_json` must be valid null-terminated UTF-8 strings.
+ */
+struct FfiResult truncate_collection_with_filter(uintptr_t node_ptr,
+                                                 const char *identity_did,
+                                                 const char *name,
+                                                 const char *filter_json);
 
 /*
  Create document(s) in a collection.
