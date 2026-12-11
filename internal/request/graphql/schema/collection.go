@@ -57,6 +57,13 @@ var TypeToDefaultPropName = map[string]string{
 	typeBlob:     types.DefaultDirectivePropBlob,
 }
 
+// TypeAliases maps user-facing SDL type names to their canonical GraphQL scalar names.
+// Adding an entry here is sufficient to make both names interchangeable in schema
+// definitions and query variable declarations.
+var TypeAliases = map[string]string{
+	typeFloat: typeFloat64,
+}
+
 type typeDefinition struct {
 	Name        *ast.Name
 	Description *ast.StringValue

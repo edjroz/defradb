@@ -51,8 +51,20 @@ func defaultSchema() (gql.Schema, error) {
 		Directives:   defaultDirectivesType(crdtEnum, explainEnum, orderEnum, indexFieldInput),
 		Subscription: defaultSubscriptionType(queryCommits),
 	})
+	if err != nil {
+		return sch, err
+	}
 
-	return sch, err
+	// Register type aliases so the validator resolves them to the canonical type pointer.
+	// TypeMap() returns a reference to the internal map, so additions persist on the schema.
+	typeMap := sch.TypeMap()
+	for alias, canonical := range TypeAliases {
+		if canonicalType, ok := typeMap[canonical]; ok {
+			typeMap[alias] = canonicalType
+		}
+	}
+
+	return sch, nil
 }
 
 func defaultQueryType(fields ...*gql.Field) *gql.Object {
