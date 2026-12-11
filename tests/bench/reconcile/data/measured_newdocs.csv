@@ -1,7 +1,7 @@
 approach,base,new,ctrl_bytes,ctrl_msgs
-reconcile,500,1,5229,4
-reconcile,500,10,15125,4
-reconcile,500,50,25266,4
+reconcile,500,1,5267,4
+reconcile,500,10,13926,4
+reconcile,500,50,23915,4
 reconcile,500,100,27166,4
 reconcile,500,250,32866,4
 reconcile,500,500,42366,4
